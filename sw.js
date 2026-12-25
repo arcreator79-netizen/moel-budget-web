@@ -5,7 +5,7 @@
  */
 const APP_VERSION = '1.4.3';
 const SHELL_CACHE = 'moel-budget-shell-' + APP_VERSION;
-const ENC_CACHE = 'moel-budget-enc-v1';
+const ENC_CACHE = 'moel-budget-enc-v1-1.4.3';
 const SHELL_ASSETS = [
   './',
   './index.html',
