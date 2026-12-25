@@ -1,6 +1,7 @@
 /* 2027 예산 사업 관리 — PDF.js 세로 통 스크롤 뷰어
  * - 암호화된 .pdf.enc 를 복호화한 바이트(BudgetApi.getPdfBytes)를 PDF.js로 렌더
- * - 전체 페이지를 세로로 이어 붙인 캔버스 스크롤 + 확대/축소(+ / − / 핀치) + 페이지 눌러 확대(기존 zoomViewer)
+ * - 전체 페이지를 세로로 이어 붙인 캔버스 스크롤 + 확대/축소(+ / − / 핀치 / 더블탭)
+ * - 쪽을 눌러 따로 확대 뷰어를 여는 기능은 없다(봉중 님 요청으로 제거)
  * - iOS Safari: iframe/1페이지 문제 없이 전체 페이지 스크롤
  */
 (function () {
@@ -79,14 +80,6 @@
     return canvas;
   }
 
-  function canvasToObjectUrl(canvas, quality) {
-    return new Promise(function (resolve) {
-      try {
-        canvas.toBlob(function (b) { resolve(b ? URL.createObjectURL(b) : ''); }, 'image/jpeg', quality || 0.86);
-      } catch (e) { resolve(''); }
-    });
-  }
-
   /* ---------- 상세 PDF: 통 스크롤 뷰어 ---------- */
   function closeViewer() {
     if (!vs) return;
@@ -97,7 +90,6 @@
     if (st.zoomTimer) clearTimeout(st.zoomTimer);
     if (st.detachFns) st.detachFns.forEach(function (fn) { try { fn(); } catch (e) {} });
     st.items.forEach(function (it) {
-      if (it.url) { try { URL.revokeObjectURL(it.url); } catch (e) {} }
       if (it.task) { try { it.task.cancel(); } catch (e) {} }
     });
     if (st.doc) { try { st.doc.destroy(); } catch (e) {} }
@@ -145,15 +137,6 @@
       item.canvas = canvas;
       item.rendered = true;
       item.renderedScale = scaleAtStart;
-      // 눌러서 확대(zoomViewer)용 이미지 주소
-      if (!item.url) {
-        canvasToObjectUrl(canvas, 0.86).then(function (u) {
-          if (!u) return;
-          if (!st || st.destroyed) { try { URL.revokeObjectURL(u); } catch (e) {} return; }
-          item.url = u;
-          item.frame.dataset.src = u;
-        });
-      }
     } catch (e) {
       console.warn('[PdfViewer] page render failed', item.num, e);
     } finally {
@@ -184,10 +167,22 @@
   function setupPinch(st, scrollEl) {
     if (!scrollEl) return;
     var d0 = 0, s0 = 1;
+    var tapAt = 0, tapX = 0, tapY = 0, multiTouch = false;
+    var lastTapAt = 0, lastTapX = 0, lastTapY = 0, lastToggleAt = 0;
+    function toggleZoom() {
+      lastToggleAt = Date.now();
+      setScale(st, st.scale > 1.05 ? 1 : 2);
+    }
     function onTouchStart(e) {
       if (e.touches && e.touches.length === 2) {
         d0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         s0 = st.scale;
+        multiTouch = true;
+      } else if (e.touches && e.touches.length === 1) {
+        multiTouch = false;
+        tapAt = Date.now();
+        tapX = e.touches[0].clientX;
+        tapY = e.touches[0].clientY;
       }
     }
     function onTouchMove(e) {
@@ -197,7 +192,28 @@
         setScale(st, s0 * (d / d0));
       }
     }
-    function onTouchEnd(e) { if (!e.touches || e.touches.length < 2) d0 = 0; }
+    function onTouchEnd(e) {
+      if (e.touches && e.touches.length < 2) d0 = 0;
+      if (multiTouch) return;
+      if (e.changedTouches && e.changedTouches.length === 1 && (!e.touches || e.touches.length === 0)) {
+        var t = e.changedTouches[0];
+        var moved = Math.hypot(t.clientX - tapX, t.clientY - tapY);
+        if (Date.now() - tapAt < 280 && moved < 24) {
+          var now = Date.now();
+          if (now - lastTapAt < 360 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 44) {
+            lastTapAt = 0;
+            toggleZoom();
+          } else {
+            lastTapAt = now; lastTapX = t.clientX; lastTapY = t.clientY;
+          }
+        }
+      }
+    }
+    function onDblClick(e) {
+      if (Date.now() - lastToggleAt < 700) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      toggleZoom();
+    }
     function onWheel(e) {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
@@ -208,12 +224,14 @@
     scrollEl.addEventListener('touchmove', onTouchMove, { passive: false });
     scrollEl.addEventListener('touchend', onTouchEnd, { passive: true });
     scrollEl.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    scrollEl.addEventListener('dblclick', onDblClick);
     scrollEl.addEventListener('wheel', onWheel, { passive: false });
     st.detachFns.push(function () {
       scrollEl.removeEventListener('touchstart', onTouchStart);
       scrollEl.removeEventListener('touchmove', onTouchMove);
       scrollEl.removeEventListener('touchend', onTouchEnd);
       scrollEl.removeEventListener('touchcancel', onTouchEnd);
+      scrollEl.removeEventListener('dblclick', onDblClick);
       scrollEl.removeEventListener('wheel', onWheel);
     });
   }
@@ -257,7 +275,7 @@
       frame.dataset.label = title + ' ' + i + '/' + doc.numPages + '쪽';
       var num = document.createElement('div');
       num.className = 'page-frame-num';
-      num.innerHTML = '<span>' + i + ' / ' + doc.numPages + '쪽</span><span>눌러서 확대</span>';
+      num.textContent = i + ' / ' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
       holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
@@ -266,7 +284,7 @@
       container.appendChild(frame);
       st.items.push({
         num: i, page: page, frame: frame, holder: holder, canvas: null,
-        rendered: false, rendering: false, visible: false, renderedScale: 0, url: ''
+        rendered: false, rendering: false, visible: false, renderedScale: 0
       });
     }
     layoutWidths(st);
@@ -309,7 +327,7 @@
       frame.dataset.label = labelPrefix + ' ' + i + '/' + doc.numPages + '쪽';
       var num = document.createElement('div');
       num.className = 'page-frame-num';
-      num.innerHTML = '<span>' + labelPrefix + ' ' + i + ' / ' + doc.numPages + '쪽</span><span>눌러서 확대</span>';
+      num.textContent = labelPrefix + ' ' + i + ' / ' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
       holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
@@ -318,8 +336,6 @@
       container.appendChild(frame);
       var canvas = await renderPageToCanvas(page, baseW, MAX_CANVAS_PIXELS);
       holder.appendChild(canvas);
-      var url = await canvasToObjectUrl(canvas, 0.86);
-      if (url) frame.dataset.src = url;
     }
     return doc.numPages;
   }

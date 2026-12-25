@@ -2889,9 +2889,11 @@
   /* ---- PWA 웹앱 추가 스타일 ---- */
   html, body { overscroll-behavior-x: auto; }
   .sheet-body { overscroll-behavior-x: auto; overscroll-behavior-y: contain; }
-  .hero-lock-btn { padding: 0 10px; font-size: 14px; }
+  .hero-lock-btn { padding: 4px 10px; font-size: 11.5px; gap: 4px; }
+  .hero-lock-btn:hover { background: rgb(8 30 56 / .45); }
   .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 8px 14px 0; }
   .detail-pages.pdf-pages .page-frame { flex-shrink: 0; max-width: none; }
+  .detail-pages .page-frame { cursor: default; }
   .pdf-toolbar {
     position: sticky; top: 0; z-index: 7;
     display: flex; align-items: center; gap: 8px;
@@ -3010,7 +3012,7 @@
             <span>주요내용</span>
           </button>
           <button type="button" class="hero-link" id="openExtraRefBtn" aria-label="추가참고 자료 5개 보기">👀 추가참고 5 ›</button>
-          <button type="button" class="hero-btn hero-lock-btn" id="lockNowBtn" aria-label="잠금" title="잠금">🔒</button>
+          <button type="button" class="hero-btn hero-lock-btn" id="lockNowBtn" aria-label="로그아웃" title="로그아웃"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>로그아웃</span></button>
         </div>
       </div>
       <div class="hero-sub" id="heroSub"><span id="heroSubText"></span></div>
@@ -3185,7 +3187,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title" id="summaryModalTitle">2027년 고용노동부 예산 주요 내용</h2>
-        <div class="sheet-sub">보도자료 제외 · 총 8쪽 (눌러서 확대)</div>
+        <div class="sheet-sub">보도자료 제외 · 총 8쪽 · 두 손가락으로 확대</div>
       </div>
       <button type="button" class="icon-btn" id="closeSummaryBtn" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
@@ -3427,7 +3429,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title" id="pdfViewerTitle">세부사업 설명자료 PDF</h2>
-        <div class="sheet-sub" id="pdfViewerSub">눌러서 확대</div>
+        <div class="sheet-sub" id="pdfViewerSub">두 손가락으로 확대</div>
       </div>
       <div class="sheet-actions">
         <button type="button" class="copy-btn share-head-btn" id="sharePdfViewerBtn" aria-label="PDF 공유">📤 PDF 공유</button>

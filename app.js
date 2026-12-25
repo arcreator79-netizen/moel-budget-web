@@ -2782,12 +2782,7 @@
   }
   function closeZoom() { requestCloseOverlay('zoom', rawCloseZoom); }
 
-  document.addEventListener('click', e => {
-    const frame = e.target.closest('.page-frame');
-    if (frame && frame.dataset.src) {
-      openZoom(frame.dataset.src, frame.dataset.label);
-    }
-  });
+  // PDF 쪽은 눌러도 따로 열지 않고, 통 스크롤 뷰어 안에서 핀치·더블탭·+·− 로만 확대한다.
 
   zv.closeBtn.addEventListener('click', closeZoom);
   zv.rotateBtn.addEventListener('click', () => {
