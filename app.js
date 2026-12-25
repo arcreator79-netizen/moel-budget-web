@@ -1128,7 +1128,7 @@
     }).join('');
   }
 
-  // -------- Tab 1: 3. 정부안 주요내용 --------
+  // -------- Tab 1: 3. '27년 주요내용 --------
   function novHasAdj(en) {
     if (!en) return false;
     const t = Number(en.total), b = Number(en.b26);
@@ -1157,14 +1157,14 @@
   }
 
   function renderGov(gp, proj) {
-    if (!gp) { els.sheetGov.innerHTML = '<div class="none-box">정부안 주요내용이 없습니다.</div>'; return; }
+    if (!gp) { els.sheetGov.innerHTML = "<div class=\"none-box\">'27년 주요내용이 없습니다.</div>"; return; }
     const rows = Array.isArray(gp.rows) ? gp.rows : [];
     if (rows.length === 0) {
       const lines = Array.isArray(gp.lines) ? gp.lines : [];
       if (lines.length) {
         els.sheetGov.innerHTML = `<div class="overview-box">${lines.map(l => `<div class="ov-body">${escapeHtml(l)}</div>`).join('')}</div>`;
       } else {
-        els.sheetGov.innerHTML = '<div class="none-box">정부안 주요내용이 없습니다.</div>';
+        els.sheetGov.innerHTML = "<div class=\"none-box\">'27년 주요내용이 없습니다.</div>";
       }
       return;
     }
@@ -2179,7 +2179,7 @@
     } else {
       const pages = (proj.pdf_end && proj.pdf_start) ? (proj.pdf_end - proj.pdf_start + 1) : (proj.pdf_pages || null);
       if (proj.printed_page) lines.push(`<div>세부설명자료 원문: <b>${escapeHtml(proj.printed_page)}쪽</b>${proj.pdf_start ? ` (PDF ${escapeHtml(proj.pdf_start)}~${escapeHtml(proj.pdf_end)}쪽${pages ? ', ' + escapeHtml(pages) + '쪽' : ''})` : ''}</div>`);
-      if (proj.gov_page) lines.push(`<div>3. 정부안 주요내용: <b>${escapeHtml(proj.gov_page)}쪽</b></div>`);
+      if (proj.gov_page) lines.push(`<div>3. '27년 주요내용: <b>${escapeHtml(proj.gov_page)}쪽</b></div>`);
       const bn = pdfBaseName(proj);
       if (bn) lines.push(`<div>원본 PDF 백업: downloads/budget-reports/projects_pdf/${escapeHtml(bn)}</div>`);
     }
