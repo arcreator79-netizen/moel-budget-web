@@ -42,6 +42,12 @@
     return copy;
   }
 
+  var summaryCrop = undefined;
+  async function getSummaryCrop(doc) {
+    if (summaryCrop === undefined) summaryCrop = await computeCrop(doc);
+    return summaryCrop;
+  }
+
   async function getSummaryDoc() {
     if (!summaryDocPromise) {
       summaryDocPromise = (async function () {
@@ -54,11 +60,79 @@
     return summaryDocPromise;
   }
 
+  /* ---------- 인쇄 여백(좌우 흰 여백) 크롭 경계 ----------
+   * A4 쪽의 좌우 인쇄 여백을 잘라 본문이 화면 가로폭을 꽉 채우게 한다.
+   * - 모든 쪽을 아주 작게(폭 160px) 한 번씩 그려 흰색이 아닌 픽셀의 좌우 끝을 모은다.
+   * - 문서 전체 합집합 기준이라 어느 쪽의 글씨·표 테두리도 잘리지 않고, 쪽마다 배율이 달라지지 않는다.
+   * - 양옆에 안전 여백(PAD)을 두고, 여백이 뚜렷하지 않으면(합쳐 5% 미만) 자르지 않는다.
+   * - 내용이 쪽 절반에만 있는 문서처럼 과하게 커지는 경우를 막기 위해 최대 1.45배까지만 확대한다. */
+  var CROP_SCAN_W = 160;
+  var CROP_PAD = 0.008;
+  var CROP_MIN_TRIM = 0.05;
+  var CROP_MAX_ZOOM = 1.45;
+  var CROP_NONWHITE = 240;
+
+  async function computeCrop(doc) {
+    var unionL = 1, unionR = 0, any = false;
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d', { alpha: false });
+    for (var i = 1; i <= doc.numPages; i++) {
+      var page = await doc.getPage(i);
+      var vp1 = page.getViewport({ scale: 1 });
+      var s = CROP_SCAN_W / vp1.width;
+      var w = Math.max(1, Math.round(vp1.width * s));
+      var h = Math.max(1, Math.round(vp1.height * s));
+      canvas.width = w;
+      canvas.height = h;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      try {
+        await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: s }) }).promise;
+      } catch (e) {
+        return null;
+      }
+      var data;
+      try {
+        data = ctx.getImageData(0, 0, w, h).data;
+      } catch (e) {
+        return null;
+      }
+      var left = -1, right = -1;
+      for (var y = 0; y < h; y++) {
+        var row = y * w * 4;
+        for (var x = 0; x < w; x++) {
+          var o = row + x * 4;
+          if (data[o] < CROP_NONWHITE || data[o + 1] < CROP_NONWHITE || data[o + 2] < CROP_NONWHITE) {
+            if (left < 0 || x < left) left = x;
+            if (x > right) right = x;
+          }
+        }
+      }
+      if (left < 0 || right < 0) continue; // 빈 쪽
+      any = true;
+      if (left / w < unionL) unionL = left / w;
+      if ((right + 1) / w > unionR) unionR = (right + 1) / w;
+    }
+    if (!any) return null;
+    var l = Math.max(0, unionL - CROP_PAD);
+    var r = Math.min(1, unionR + CROP_PAD);
+    if (l + (1 - r) < CROP_MIN_TRIM) return null;
+    var minW = 1 / CROP_MAX_ZOOM;
+    if (r - l < minW) {
+      var mid = (l + r) / 2;
+      l = Math.max(0, mid - minW / 2);
+      r = Math.min(1, l + minW);
+      l = Math.max(0, r - minW);
+    }
+    return { l: l, r: r, w: r - l };
+  }
+
   /* ---------- 공통: 캔버스로 페이지 한 장 그리기 ---------- */
-  async function renderPageToCanvas(page, cssWidth, maxPixels) {
+  async function renderPageToCanvas(page, cssWidth, maxPixels, crop) {
     var vp1 = page.getViewport({ scale: 1 });
     var dpr = dprCap();
-    var scaleFactor = cssWidth / vp1.width;
+    var cropW = crop ? crop.w : 1;
+    var scaleFactor = cssWidth / (vp1.width * cropW);
     var pxScale = scaleFactor * dpr;
     var w = Math.max(1, Math.floor(vp1.width * pxScale));
     var h = Math.max(1, Math.floor(vp1.height * pxScale));
@@ -70,13 +144,35 @@
       h = Math.max(1, Math.floor(vp1.height * pxScale));
     }
     var vp = page.getViewport({ scale: pxScale });
-    var canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
+    var canvas;
+    var ctx;
+    if (crop) {
+      // 쪽 전체를 임시 캔버스에 그린 뒤, 좌우 여백을 뺀 부분만 잘라 넣는다
+      var src = document.createElement('canvas');
+      src.width = w;
+      src.height = h;
+      var sctx = src.getContext('2d', { alpha: false });
+      sctx.fillStyle = '#FFFFFF';
+      sctx.fillRect(0, 0, w, h);
+      await page.render({ canvasContext: sctx, viewport: vp }).promise;
+      var sx = Math.max(0, Math.round(crop.l * w));
+      var sw = Math.max(1, Math.min(w - sx, Math.round(crop.w * w)));
+      canvas = document.createElement('canvas');
+      canvas.width = sw;
+      canvas.height = h;
+      ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, sw, h);
+      ctx.drawImage(src, sx, 0, sw, h, 0, 0, sw, h);
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      ctx = canvas.getContext('2d', { alpha: false });
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    }
     canvas.style.width = '100%';
     canvas.style.height = '100%';
-    var ctx = canvas.getContext('2d', { alpha: false });
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
     return canvas;
   }
 
@@ -121,7 +217,7 @@
     var scaleAtStart = st.scale;
     try {
       var cssW = Math.round(st.baseW * scaleAtStart);
-      var canvas = await renderPageToCanvas(item.page, cssW, MAX_CANVAS_PIXELS);
+      var canvas = await renderPageToCanvas(item.page, cssW, MAX_CANVAS_PIXELS, st.crop);
       if (!st || st.destroyed) return;
       item.holder.innerHTML = '';
       item.holder.appendChild(canvas);
@@ -242,12 +338,16 @@
     }
     if (!document.body.contains(container)) { try { doc.destroy(); } catch (e) {} return; }
     container.innerHTML = '';
+    var crop = await computeCrop(doc);
+    if (!document.body.contains(container)) { try { doc.destroy(); } catch (e) {} return; }
+    var cropW = crop ? crop.w : 1;
     var st = {
       doc: doc,
       container: container,
       title: title,
       baseW: contentWidth(container),
       scale: 1,
+      crop: crop,
       items: [],
       observer: null,
       destroyed: false,
@@ -264,7 +364,7 @@
       frame.dataset.label = title + ' ' + i + '/' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
-      holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
+      holder.style.aspectRatio = (vp1.width * cropW) + ' / ' + vp1.height;
       frame.appendChild(holder);
       container.appendChild(frame);
       st.items.push({
@@ -289,6 +389,8 @@
     var doc = await getSummaryDoc();
     container.innerHTML = '';
     var baseW = contentWidth(container);
+    var crop = await getSummaryCrop(doc);
+    var cropW = crop ? crop.w : 1;
     for (var i = 1; i <= doc.numPages; i++) {
       var page = await doc.getPage(i);
       var vp1 = page.getViewport({ scale: 1 });
@@ -298,10 +400,10 @@
       frame.dataset.label = labelPrefix + ' ' + i + '/' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
-      holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
+      holder.style.aspectRatio = (vp1.width * cropW) + ' / ' + vp1.height;
       frame.appendChild(holder);
       container.appendChild(frame);
-      var canvas = await renderPageToCanvas(page, baseW, MAX_CANVAS_PIXELS);
+      var canvas = await renderPageToCanvas(page, baseW, MAX_CANVAS_PIXELS, crop);
       holder.appendChild(canvas);
     }
     return doc.numPages;
@@ -332,7 +434,7 @@
     setZoom: function (z) { if (vs) setScale(vs, z); },
     getViewerState: function () {
       if (!vs) return null;
-      return { scale: vs.scale, pages: vs.items.length, rendered: vs.items.filter(function (i) { return i.rendered; }).length };
+      return { scale: vs.scale, pages: vs.items.length, rendered: vs.items.filter(function (i) { return i.rendered; }).length, crop: vs.crop };
     }
   };
 })();

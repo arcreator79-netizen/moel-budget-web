@@ -2906,12 +2906,16 @@
   .hero-logout-btn .glyph { width: 12px; height: 12px; flex-shrink: 0; }
   .hero-logout-btn:active { background: rgba(255,255,255,0.20); }
   .detail-pages { gap: 9px; }
-  .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 8px 14px 0; gap: 9px; }
-  .detail-pages.pdf-pages .page-frame { flex-shrink: 0; max-width: none; }
+  /* PDF 뷰어: 좌우 여백 0 — 쪽이 시트 가로폭을 꽉 채운다(상세 · 요약 공통) */
+  .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 0; gap: 9px; }
+  .detail-pages.pdf-pages .page-frame { flex-shrink: 0; max-width: none; padding: 0; border-radius: 0; background: #fff; }
   .detail-pages .page-frame { cursor: default; }
   .pdf-canvas-holder { position: relative; width: 100%; background: #fff; border-radius: 8px; overflow: hidden; }
   .pdf-canvas-holder canvas { display: block; width: 100%; height: 100%; }
   .page-frame canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .detail-pages.pdf-pages .pdf-canvas-holder { border-radius: 0; }
+  .detail-pages.pdf-pages .page-frame canvas { border-radius: 0; }
+  .pdf-sheet-body { padding-left: 0; padding-right: 0; }
 
   /* ---- 잠금 화면 ---- */
   .lock-screen {
@@ -3193,8 +3197,8 @@
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
       </button>
     </div>
-    <div class="sheet-body" style="padding: 8px 20px calc(24px + env(safe-area-inset-bottom));">
-      <div class="detail-pages" id="summaryPages"></div>
+    <div class="sheet-body pdf-sheet-body" style="padding: 8px 0 calc(24px + env(safe-area-inset-bottom));">
+      <div class="detail-pages pdf-pages" id="summaryPages"></div>
     </div>
   </div>
 </div>
