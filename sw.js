@@ -3,9 +3,9 @@
  * - 암호화 에셋(.enc, ?v=pw_version): cache-first (세대별 URL이라 안전)
  * - 앱 셸: network-first(내비게이션) / cache-first(정적 자원)
  */
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 const SHELL_CACHE = 'moel-budget-shell-' + APP_VERSION;
-const ENC_CACHE = 'moel-budget-enc-v1-1.4.3';
+const ENC_CACHE = 'moel-budget-enc-v1-1.4.4';
 const SHELL_ASSETS = [
   './',
   './index.html',

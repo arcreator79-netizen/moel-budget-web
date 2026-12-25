@@ -2889,8 +2889,22 @@
   /* ---- PWA 웹앱 추가 스타일 ---- */
   html, body { overscroll-behavior-x: auto; }
   .sheet-body { overscroll-behavior-x: auto; overscroll-behavior-y: contain; }
-  .hero-lock-btn { padding: 4px 10px; font-size: 11.5px; gap: 4px; }
-  .hero-lock-btn:hover { background: rgb(8 30 56 / .45); }
+  /* 로그아웃 버튼: 히어로 맨 아랫줄 왼쪽(저작권 한 줄 오른쪽)에 작은 알약·아웃라인 버튼 */
+  .hero-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; min-width: 0; margin-top: 1px;
+  }
+  .hero-foot .hero-copyright { flex: 1 1 auto; min-width: 0; margin-top: 0; }
+  .hero-logout-btn {
+    appearance: none; display: inline-flex; align-items: center; gap: 3px;
+    font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.3;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+    color: rgba(255,255,255,0.85); cursor: pointer; flex-shrink: 0; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hero-logout-btn .glyph { width: 12px; height: 12px; flex-shrink: 0; }
+  .hero-logout-btn:active { background: rgba(255,255,255,0.20); }
   .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 8px 14px 0; }
   .detail-pages.pdf-pages .page-frame { flex-shrink: 0; max-width: none; }
   .detail-pages .page-frame { cursor: default; }
@@ -3012,7 +3026,6 @@
             <span>주요내용</span>
           </button>
           <button type="button" class="hero-link" id="openExtraRefBtn" aria-label="추가참고 자료 5개 보기">👀 추가참고 5 ›</button>
-          <button type="button" class="hero-btn hero-lock-btn" id="lockNowBtn" aria-label="로그아웃" title="로그아웃"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>로그아웃</span></button>
         </div>
       </div>
       <div class="hero-sub" id="heroSub"><span id="heroSubText"></span></div>
@@ -3033,7 +3046,10 @@
         <div class="hero-stat-sub" id="statCountSub"></div>
       </div>
     </div>
-    <div class="hero-copyright" id="heroCopyright">© 2027년 고용노동부 예산팀(무단복제·재배포 금지)</div>
+    <div class="hero-foot">
+      <button type="button" class="hero-logout-btn" id="lockNowBtn" aria-label="로그아웃" title="로그아웃"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>로그아웃</span></button>
+      <div class="hero-copyright" id="heroCopyright">© 2027년 고용노동부 예산팀(무단복제·재배포 금지)</div>
+    </div>
   </section>
 
   <section class="card">
