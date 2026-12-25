@@ -2216,7 +2216,7 @@
     const pages = Number(proj.pdf_pages || lite.pdf_pages || 1) || 1;
     const title = lite.name || proj.name || '세부사업 설명자료';
     if (els.pdfViewerTitle) els.pdfViewerTitle.textContent = title;
-    if (els.pdfViewerSub) els.pdfViewerSub.textContent = `세부사업 설명자료 PDF · ${pages}쪽 · 두 손가락으로 확대`;
+    if (els.pdfViewerSub) els.pdfViewerSub.textContent = `세부사업 설명자료 PDF · ${pages}쪽`;
     els.pdfViewerPages.innerHTML = '<div class="loading-note" style="padding:16px 6px;">PDF 불러오는 중...</div>';
     els.pdfViewerBackdrop.classList.add('open');
     const scrollBody = els.pdfViewerPages.closest('.sheet-body');
@@ -2226,7 +2226,6 @@
     try {
       window.BudgetPdfViewer.openViewer({
         container: els.pdfViewerPages,
-        toolbar: document.getElementById('pdfViewerToolbar'),
         title: title,
         pagesHint: pages,
         getBytes: () => window.BudgetApi.getPdfBytes(pdfName),

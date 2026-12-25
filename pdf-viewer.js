@@ -1,12 +1,12 @@
 /* 2027 예산 사업 관리 — PDF.js 세로 통 스크롤 뷰어
  * - 암호화된 .pdf.enc 를 복호화한 바이트(BudgetApi.getPdfBytes)를 PDF.js로 렌더
- * - 전체 페이지를 세로로 이어 붙인 캔버스 스크롤 + 확대/축소(+ / − / 핀치 / 더블탭)
+ * - 전체 페이지를 세로로 이어 붙인 캔버스 스크롤 + 확대/축소(핀치 / 더블탭 / 더블클릭 / Ctrl+휠)
  * - 쪽을 눌러 따로 확대 뷰어를 여는 기능은 없다(봉중 님 요청으로 제거)
+ * - 상단 줌 툴바(− 100% + 두 손가락으로 확대)와 쪽 헤더(N / M쪽)는 두지 않는다(봉중 님 요청으로 제거)
  * - iOS Safari: iframe/1페이지 문제 없이 전체 페이지 스크롤
  */
 (function () {
   'use strict';
-  var ZOOM_STEPS = [1, 1.25, 1.5, 2, 2.5, 3, 4];
   var MAX_CANVAS_PIXELS = 11000000;
   var summaryDocPromise = null;
   var summaryBytesPromise = null;
@@ -93,14 +93,6 @@
       if (it.task) { try { it.task.cancel(); } catch (e) {} }
     });
     if (st.doc) { try { st.doc.destroy(); } catch (e) {} }
-    var tb = st.toolbar;
-    if (tb) tb.hidden = true;
-  }
-
-  function updateToolbar(st) {
-    if (!st.toolbar) return;
-    var label = st.toolbar.querySelector('#pdfZoomLabel');
-    if (label) label.textContent = Math.round(st.scale * 100) + '%';
   }
 
   function layoutWidths(st) {
@@ -114,7 +106,6 @@
     if (Math.abs(z - st.scale) < 0.005) return;
     st.scale = z;
     layoutWidths(st);
-    updateToolbar(st);
     if (st.zoomTimer) clearTimeout(st.zoomTimer);
     st.zoomTimer = setTimeout(function () {
       if (!st || st.destroyed) return;
@@ -239,7 +230,6 @@
   async function openViewer(opts) {
     closeViewer();
     var container = opts.container;
-    var toolbar = opts.toolbar || null;
     var title = opts.title || 'PDF';
     var doc = null;
     try {
@@ -255,7 +245,6 @@
     var st = {
       doc: doc,
       container: container,
-      toolbar: toolbar,
       title: title,
       baseW: contentWidth(container),
       scale: 1,
@@ -273,13 +262,9 @@
       frame.className = 'page-frame pdf-frame';
       frame.dataset.page = String(i);
       frame.dataset.label = title + ' ' + i + '/' + doc.numPages + '쪽';
-      var num = document.createElement('div');
-      num.className = 'page-frame-num';
-      num.textContent = i + ' / ' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
       holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
-      frame.appendChild(num);
       frame.appendChild(holder);
       container.appendChild(frame);
       st.items.push({
@@ -288,20 +273,6 @@
       });
     }
     layoutWidths(st);
-    if (toolbar) {
-      toolbar.hidden = false;
-      var inBtn = toolbar.querySelector('#pdfZoomInBtn');
-      var outBtn = toolbar.querySelector('#pdfZoomOutBtn');
-      if (inBtn) inBtn.onclick = function () {
-        var next = ZOOM_STEPS.find(function (z) { return z > st.scale + 0.01; });
-        if (next) setScale(st, next);
-      };
-      if (outBtn) outBtn.onclick = function () {
-        var prev = ZOOM_STEPS.slice().reverse().find(function (z) { return z < st.scale - 0.01; });
-        if (prev) setScale(st, prev);
-      };
-    }
-    updateToolbar(st);
     setupObserver(st);
     setupPinch(st, container.closest('.sheet-body'));
     // 첫 페이지는 즉시 렌더해서 화면에 바로 보이게
@@ -325,13 +296,9 @@
       frame.className = 'page-frame pdf-frame';
       frame.dataset.page = String(i);
       frame.dataset.label = labelPrefix + ' ' + i + '/' + doc.numPages + '쪽';
-      var num = document.createElement('div');
-      num.className = 'page-frame-num';
-      num.textContent = labelPrefix + ' ' + i + ' / ' + doc.numPages + '쪽';
       var holder = document.createElement('div');
       holder.className = 'pdf-canvas-holder';
       holder.style.aspectRatio = vp1.width + ' / ' + vp1.height;
-      frame.appendChild(num);
       frame.appendChild(holder);
       container.appendChild(frame);
       var canvas = await renderPageToCanvas(page, baseW, MAX_CANVAS_PIXELS);

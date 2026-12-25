@@ -2905,26 +2905,10 @@
   }
   .hero-logout-btn .glyph { width: 12px; height: 12px; flex-shrink: 0; }
   .hero-logout-btn:active { background: rgba(255,255,255,0.20); }
-  .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 8px 14px 0; }
+  .detail-pages { gap: 9px; }
+  .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 8px 14px 0; gap: 9px; }
   .detail-pages.pdf-pages .page-frame { flex-shrink: 0; max-width: none; }
   .detail-pages .page-frame { cursor: default; }
-  .pdf-toolbar {
-    position: sticky; top: 0; z-index: 7;
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 14px;
-    background: var(--card); border-bottom: 1px solid var(--fill);
-  }
-  .pdf-toolbar[hidden] { display: none; }
-  .pdf-zoom-btn {
-    appearance: none; border: 0; background: var(--fill); color: var(--text);
-    font: inherit; font-size: 18px; font-weight: 700; line-height: 1;
-    width: 40px; height: 40px; border-radius: 10px;
-    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .pdf-zoom-btn:active { opacity: .7; }
-  .pdf-zoom-label { min-width: 52px; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .pdf-toolbar-hint { margin-left: auto; font-size: 11.5px; color: var(--quiet); white-space: nowrap; }
   .pdf-canvas-holder { position: relative; width: 100%; background: #fff; border-radius: 8px; overflow: hidden; }
   .pdf-canvas-holder canvas { display: block; width: 100%; height: 100%; }
   .page-frame canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
@@ -3203,7 +3187,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title" id="summaryModalTitle">2027년 고용노동부 예산 주요 내용</h2>
-        <div class="sheet-sub">보도자료 제외 · 총 8쪽 · 두 손가락으로 확대</div>
+        <div class="sheet-sub">보도자료 제외 · 총 8쪽</div>
       </div>
       <button type="button" class="icon-btn" id="closeSummaryBtn" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
@@ -3445,7 +3429,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title" id="pdfViewerTitle">세부사업 설명자료 PDF</h2>
-        <div class="sheet-sub" id="pdfViewerSub">두 손가락으로 확대</div>
+        <div class="sheet-sub" id="pdfViewerSub">세부사업 설명자료 PDF</div>
       </div>
       <div class="sheet-actions">
         <button type="button" class="copy-btn share-head-btn" id="sharePdfViewerBtn" aria-label="PDF 공유">📤 PDF 공유</button>
@@ -3455,12 +3439,6 @@
       </div>
     </div>
     <div class="sheet-body pdf-sheet-body" id="pdfViewerBody" style="padding: 0 0 calc(24px + env(safe-area-inset-bottom));">
-      <div class="pdf-toolbar" id="pdfViewerToolbar" hidden>
-        <button type="button" class="pdf-zoom-btn" id="pdfZoomOutBtn" aria-label="축소">−</button>
-        <span class="pdf-zoom-label" id="pdfZoomLabel">100%</span>
-        <button type="button" class="pdf-zoom-btn" id="pdfZoomInBtn" aria-label="확대">+</button>
-        <span class="pdf-toolbar-hint" id="pdfToolbarHint">두 손가락으로 확대</span>
-      </div>
       <div class="detail-pages pdf-pages" id="pdfViewerPages"></div>
     </div>
   </div>
