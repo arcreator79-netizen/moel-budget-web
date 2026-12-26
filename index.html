@@ -3002,6 +3002,94 @@
   @media (prefers-color-scheme: dark) {
     table.exec-table { --exec-stick-bg: #1B1D22; --exec-stick-head-bg: #2D2F34; --exec-stick-nov-bg: #2C3445; --exec-stick-line: rgb(255 255 255 / .18); }
   }
+
+  /* ---- 메모 백업·복원 (메인 카드 유틸 바) ---- */
+  .memo-backup-bar {
+    display: flex; flex-direction: column; gap: 6px;
+    background: var(--fill); border-radius: 12px; padding: 8px 10px; min-width: 0;
+  }
+  .memo-backup-row { display: flex; gap: 6px; min-width: 0; }
+  .memo-util-btn {
+    appearance: none; border: 0; flex: 1 1 0; min-width: 0;
+    min-height: 36px; padding: 0 8px; border-radius: 9px;
+    background: var(--card); color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 0 0 1px rgb(128 128 128 / .16);
+    transition: transform 120ms ease-out;
+  }
+  .memo-util-btn:active { transform: scale(.97); }
+  .memo-util-btn:disabled { opacity: .5; }
+  .memo-backup-hint { font-size: 11px; line-height: 1.4; color: var(--quiet); word-break: keep-all; }
+  .memo-backup-status { font-size: 11px; font-weight: 600; color: var(--green); line-height: 1.4; word-break: keep-all; }
+  .memo-backup-status:empty { display: none; }
+
+  /* ---- 메모 탭: 첨부파일 ---- */
+  .memo-attach-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .memo-attach-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  .memo-attach-label { margin-bottom: 0; flex: 1 1 auto; min-width: 0; }
+  .memo-attach-count { font-weight: 700; opacity: .85; }
+  .memo-attach-add {
+    appearance: none; border: 0; flex-shrink: 0;
+    min-height: 36px; padding: 0 11px; border-radius: 999px;
+    background: var(--blue-bg); color: var(--blue);
+    font: inherit; font-size: 12px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; transition: transform 120ms ease-out;
+  }
+  .memo-attach-add:active { transform: scale(.97); }
+  .memo-attach-add:disabled { opacity: .5; }
+  .memo-attach-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .memo-attach-empty { font-size: 12px; color: var(--quiet); line-height: 1.45; padding: 2px; word-break: keep-all; }
+  .memo-attach-item {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    background: var(--fill); border-radius: 12px; padding: 8px 9px;
+  }
+  .memo-attach-ico { flex-shrink: 0; font-size: 19px; line-height: 1; width: 24px; text-align: center; }
+  .memo-attach-info { flex: 1 1 auto; min-width: 0; }
+  .memo-attach-name {
+    font-size: 12.5px; font-weight: 700; line-height: 1.35;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .memo-attach-meta { font-size: 10.5px; color: var(--quiet); line-height: 1.35; margin-top: 1px; }
+  .memo-attach-ops { display: flex; gap: 4px; flex-shrink: 0; }
+  .memo-att-btn {
+    appearance: none; border: 0; min-height: 32px; padding: 0 8px; border-radius: 8px;
+    background: var(--card); color: var(--text);
+    font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    box-shadow: 0 0 0 1px rgb(128 128 128 / .16);
+  }
+  .memo-att-btn:active { transform: scale(.97); }
+  .memo-att-btn[data-att-action="delete"] { color: var(--red); }
+  .memo-att-btn[data-att-confirm="1"] { background: var(--red-bg); box-shadow: 0 0 0 1px var(--red); }
+  .memo-att-btn:disabled { opacity: .5; }
+  .memo-attach-hint { font-size: 11px; line-height: 1.4; color: var(--quiet); word-break: keep-all; }
+  .memo-mini-row { display: flex; gap: 6px; min-width: 0; }
+
+  /* ---- 메모 복원 확인 모달 ---- */
+  .memo-restore-backdrop { z-index: 95; align-items: center; padding: 16px; }
+  .memo-restore-card {
+    width: 100%; max-width: 340px;
+    background: var(--card); color: var(--text);
+    border-radius: 20px; padding: 20px 18px 16px;
+    box-shadow: 0 16px 40px rgb(0 0 0 / .26);
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  }
+  .memo-restore-ico {
+    width: 44px; height: 44px; margin: 0 auto 2px; border-radius: 14px;
+    background: var(--blue-bg); color: var(--blue);
+    display: flex; align-items: center; justify-content: center; font-size: 21px;
+  }
+  .memo-restore-title { margin: 0; font-size: 17px; font-weight: 800; text-align: center; }
+  .memo-restore-file { font-size: 11.5px; color: var(--quiet); text-align: center; word-break: break-all; }
+  .memo-restore-summary {
+    background: var(--fill); border-radius: 12px; padding: 10px 12px;
+    font-size: 13px; font-weight: 700; text-align: center; line-height: 1.45; word-break: keep-all;
+  }
+  .memo-restore-summary small { display: block; font-size: 11px; font-weight: 600; color: var(--quiet); margin-top: 3px; }
+  .memo-restore-desc { margin: 0; font-size: 12px; line-height: 1.5; color: var(--quiet); word-break: keep-all; }
+  .memo-restore-actions { display: flex; gap: 6px; margin-top: 4px; }
+  .memo-restore-actions button { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 6px; font-size: 13.5px; }
 </style>
 
 </head>
@@ -3503,6 +3591,7 @@
 <script src="static-api.js"></script>
 <script src="pdfjs/pdf.min.js"></script>
 <script src="pdf-viewer.js"></script>
+<script src="memo-store.js"></script>
 <script src="lock.js"></script>
 </body>
 </html>

@@ -220,12 +220,15 @@
   }
 
   // 메모 여부는 noteSet 캐시로 판단한다 (목록 렌더에서 localStorage를 매번 읽지 않는다)
+  // IndexedDB 에 첨부파일만 있는 사업도 메모 보유로 인식한다(attachedKeys).
   const noteSet = new Set();
+  const attachedKeys = new Set();
   function initNoteSet() {
     noteSet.clear();
     allItems().forEach(p => {
       if ((localStorage.getItem(noteKey(p)) || '').trim()) noteSet.add(noteKey(p));
     });
+    attachedKeys.forEach(k => noteSet.add(k));
   }
 
   function hasNote(p) {
@@ -911,6 +914,7 @@
     sharePdfAllowed = false;
     syncShareButtons();
     els.sheetNote.value = localStorage.getItem(noteKey(lite)) || '';
+    renderMemoAttachments();
 
     activateTab('summary');
     els.modalBackdrop.classList.add('open');
@@ -2436,6 +2440,8 @@
       case 'fundbalance': return els.fundBalanceBackdrop;
       case 'copyfallback': return els.copyFallbackBackdrop;
       case 'pdfviewer': return els.pdfViewerBackdrop;
+      case 'memorestore': return memoUi.restoreBackdrop;
+      case 'memopdf': return memoUi.pdfBackdrop;
       default: return null;
     }
   }
@@ -2454,6 +2460,8 @@
     else if (name === 'fundbalance') rawCloseFundBalance();
     else if (name === 'copyfallback') rawCloseCopyFallback();
     else if (name === 'pdfviewer') rawClosePdfViewer();
+    else if (name === 'memorestore') rawCloseMemoRestore();
+    else if (name === 'memopdf') rawCloseMemoPdf();
   }
   function closeTopOverlay() {
     const top = overlayStack.pop();
@@ -2679,7 +2687,7 @@
       noteSet.add(key);
     } else {
       localStorage.removeItem(key);
-      noteSet.delete(key);
+      if (!attachedKeys.has(key)) noteSet.delete(key);
     }
     notesDirty = true;
     if (noteTimer) clearTimeout(noteTimer);
@@ -2959,6 +2967,7 @@
   function rawCloseZoom() {
     zv.wrap.classList.remove('open');
     zv.img.src = '';
+    releaseMemoZoomUrl();
   }
   function closeZoom() { requestCloseOverlay('zoom', rawCloseZoom); }
 
@@ -4017,9 +4026,561 @@
     if (!(opts && opts.noHistory)) pushOverlay('fundbalance');
   }
 
+  // ===================== 메모 첨부파일(IndexedDB) · 메모 백업/복원 =====================
+  // - 각 사업의 개인 메모 영역에서 파일(형식 무제한·여러 개)을 붙이고 IndexedDB(memo-store.js)에 저장
+  // - 파일을 첨부해 저장이 끝날 때마다 전체 메모+첨부파일 백업 ZIP 을 자동으로 내려받는다
+  // - 메인/메모 탭의 [메모 백업]·[메모 복원] 버튼으로 언제든 수동 백업·복원(덮어쓰기/병합)
+  const MEMO_BACKUP_STATUS_KEY = 'memo_backup_last';
+  const memoUi = {
+    attachBox: null, attachBtn: null, fileInput: null, attachList: null, attachCount: null,
+    backupStatus: null, restoreInput: null,
+    restoreBackdrop: null, restoreFile: null, restoreSummary: null, restoreDesc: null,
+    restoreCancelBtn: null, restoreMergeBtn: null, restoreOverwriteBtn: null, restoreEmpty: false,
+    pdfBackdrop: null, pdfTitle: null, pdfSub: null, pdfPages: null, pdfCloseBtn: null,
+  };
+  let memoAttachBusy = false;
+  let memoBackupBusy = false;
+  let memoRestoreBusy = false;
+  let pendingMemoRestore = null;
+  let memoAttachSeq = 0;
+  let attZoomUrl = '';
+
+  function releaseMemoZoomUrl() {
+    if (attZoomUrl) {
+      try { URL.revokeObjectURL(attZoomUrl); } catch (e) {}
+      attZoomUrl = '';
+    }
+  }
+  function memoFmtBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + 'B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + 'KB';
+    return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + 'MB';
+  }
+  function memoFmtDateTime(ts) {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    const p = v => (v < 10 ? '0' : '') + v;
+    return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function memoFileIcon(att) {
+    const t = String(att.type || '').toLowerCase();
+    const n = String(att.name || '').toLowerCase();
+    if (t.indexOf('image/') === 0 && !/heic|heif|tiff/.test(t)) return '🖼️';
+    if (t === 'application/pdf' || n.endsWith('.pdf')) return '📕';
+    if (/excel|spreadsheet/.test(t) || /\.(xlsx?|csv)$/.test(n)) return '📊';
+    if (/\.(hwpx?|docx?|pptx?|txt)$/.test(n) || t.indexOf('text/') === 0) return '📝';
+    return '📎';
+  }
+  function memoIsImage(att) {
+    const t = String(att.type || '').toLowerCase();
+    const n = String(att.name || '').toLowerCase();
+    if (/heic|heif|tiff/.test(t) || /\.(heic|heif|tiff?)$/.test(n)) return false;
+    if (t.indexOf('image/') === 0) return true;
+    return /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(n);
+  }
+  function memoIsPdf(att) {
+    const t = String(att.type || '').toLowerCase();
+    const n = String(att.name || '').toLowerCase();
+    return t === 'application/pdf' || n.endsWith('.pdf');
+  }
+  function memoShareSupported(file) {
+    try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+  }
+
+  function buildMemoUi() {
+    // 1) 메인 카드 유틸 바: 필터 칩 바로 아래
+    if (els.filterChips && !document.getElementById('memoBackupBar')) {
+      const bar = document.createElement('div');
+      bar.className = 'memo-backup-bar';
+      bar.id = 'memoBackupBar';
+      bar.innerHTML =
+        '<div class="memo-backup-row">' +
+          '<button type="button" class="memo-util-btn" id="memoBackupBtn" data-memo-action="backup">💾 메모 백업</button>' +
+          '<button type="button" class="memo-util-btn" id="memoRestoreBtn" data-memo-action="restore">📂 메모 복원</button>' +
+        '</div>' +
+        '<div class="memo-backup-hint">브라우저 사이트 데이터를 삭제하면 지워지므로, 가끔 백업 파일로 저장해 두세요.</div>' +
+        '<div class="memo-backup-status" id="memoBackupStatus" aria-live="polite"></div>';
+      els.filterChips.insertAdjacentElement('afterend', bar);
+    }
+    // 2) 메모 탭: 첨부파일 상자 + 미니 백업/복원 줄
+    if (els.pdfActionRow && els.pdfActionRow.parentNode && !document.getElementById('memoAttachBox')) {
+      const box = document.createElement('div');
+      box.className = 'memo-attach-box';
+      box.id = 'memoAttachBox';
+      box.innerHTML =
+        '<div class="memo-attach-head">' +
+          '<div class="section-label memo-attach-label">📎 메모 첨부파일 <span class="memo-attach-count" id="memoAttachCount"></span></div>' +
+          '<button type="button" class="memo-attach-add" id="memoAttachBtn">+ 파일 첨부</button>' +
+          '<input type="file" id="memoFileInput" multiple hidden>' +
+        '</div>' +
+        '<div class="memo-attach-list" id="memoAttachList"></div>' +
+        '<div class="memo-attach-hint">파일은 이 브라우저에 저장되고, 첨부할 때마다 자동으로 백업 파일을 내려받아요.</div>';
+      els.pdfActionRow.parentNode.insertBefore(box, els.pdfActionRow);
+      const mini = document.createElement('div');
+      mini.className = 'memo-mini-row';
+      mini.innerHTML =
+        '<button type="button" class="memo-util-btn" data-memo-action="backup">💾 메모 백업</button>' +
+        '<button type="button" class="memo-util-btn" data-memo-action="restore">📂 메모 복원</button>';
+      if (els.sheetMemoSource && els.sheetMemoSource.parentNode) els.sheetMemoSource.parentNode.insertBefore(mini, els.sheetMemoSource);
+      else box.parentNode.appendChild(mini);
+    }
+    // 3) 복원 파일 선택 input (숨김)
+    if (!document.getElementById('memoRestoreInput')) {
+      const ri = document.createElement('input');
+      ri.type = 'file';
+      ri.id = 'memoRestoreInput';
+      ri.accept = '.zip,application/zip';
+      ri.hidden = true;
+      document.body.appendChild(ri);
+    }
+    // 4) 복원 확인 모달
+    if (!document.getElementById('memoRestoreBackdrop')) {
+      const rb = document.createElement('div');
+      rb.className = 'backdrop memo-restore-backdrop';
+      rb.id = 'memoRestoreBackdrop';
+      rb.setAttribute('role', 'dialog');
+      rb.setAttribute('aria-modal', 'true');
+      rb.setAttribute('aria-labelledby', 'memoRestoreTitle');
+      rb.innerHTML =
+        '<div class="memo-restore-card">' +
+          '<div class="memo-restore-ico" aria-hidden="true">📂</div>' +
+          '<h2 class="memo-restore-title" id="memoRestoreTitle">백업 파일에서 복원</h2>' +
+          '<div class="memo-restore-file" id="memoRestoreFile"></div>' +
+          '<div class="memo-restore-summary" id="memoRestoreSummary"></div>' +
+          '<p class="memo-restore-desc" id="memoRestoreDesc"></p>' +
+          '<div class="memo-restore-actions">' +
+            '<button type="button" class="btn-ghost" id="memoRestoreCancelBtn">취소</button>' +
+            '<button type="button" class="btn-ghost" id="memoRestoreMergeBtn">병합</button>' +
+            '<button type="button" class="btn-primary" id="memoRestoreOverwriteBtn">덮어쓰기</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(rb);
+    }
+    // 5) 첨부 PDF 전용 뷰어 모달 (상세 PDF 뷰어와 분리)
+    if (!document.getElementById('memoPdfBackdrop')) {
+      const pb = document.createElement('div');
+      pb.className = 'backdrop';
+      pb.id = 'memoPdfBackdrop';
+      pb.setAttribute('role', 'dialog');
+      pb.setAttribute('aria-modal', 'true');
+      pb.setAttribute('aria-labelledby', 'memoPdfTitle');
+      pb.innerHTML =
+        '<div class="sheet">' +
+          '<div class="sheet-head">' +
+            '<div>' +
+              '<h2 class="sheet-title" id="memoPdfTitle">PDF</h2>' +
+              '<div class="sheet-sub" id="memoPdfSub">메모 첨부파일</div>' +
+            '</div>' +
+            '<button type="button" class="icon-btn" id="closeMemoPdfBtn" aria-label="닫기">' +
+              '<svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="sheet-body pdf-sheet-body" style="padding: 0 0 calc(24px + env(safe-area-inset-bottom));">' +
+            '<div class="detail-pages pdf-pages" id="memoPdfPages"></div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(pb);
+    }
+
+    memoUi.attachBtn = document.getElementById('memoAttachBtn');
+    memoUi.fileInput = document.getElementById('memoFileInput');
+    memoUi.attachList = document.getElementById('memoAttachList');
+    memoUi.attachCount = document.getElementById('memoAttachCount');
+    memoUi.backupStatus = document.getElementById('memoBackupStatus');
+    memoUi.restoreInput = document.getElementById('memoRestoreInput');
+    memoUi.restoreBackdrop = document.getElementById('memoRestoreBackdrop');
+    memoUi.restoreFile = document.getElementById('memoRestoreFile');
+    memoUi.restoreSummary = document.getElementById('memoRestoreSummary');
+    memoUi.restoreDesc = document.getElementById('memoRestoreDesc');
+    memoUi.restoreCancelBtn = document.getElementById('memoRestoreCancelBtn');
+    memoUi.restoreMergeBtn = document.getElementById('memoRestoreMergeBtn');
+    memoUi.restoreOverwriteBtn = document.getElementById('memoRestoreOverwriteBtn');
+    memoUi.pdfBackdrop = document.getElementById('memoPdfBackdrop');
+    memoUi.pdfTitle = document.getElementById('memoPdfTitle');
+    memoUi.pdfSub = document.getElementById('memoPdfSub');
+    memoUi.pdfPages = document.getElementById('memoPdfPages');
+    memoUi.pdfCloseBtn = document.getElementById('closeMemoPdfBtn');
+
+    if (memoUi.attachBtn && memoUi.fileInput) {
+      memoUi.attachBtn.addEventListener('click', () => { if (!memoAttachBusy) memoUi.fileInput.click(); });
+      memoUi.fileInput.addEventListener('change', e => handleMemoFiles(e.target.files));
+    }
+    document.addEventListener('click', e => {
+      const btn = e.target.closest && e.target.closest('[data-memo-action]');
+      if (!btn) return;
+      const act = btn.dataset.memoAction;
+      if (act === 'backup') onMemoBackupClick();
+      else if (act === 'restore') {
+        if (!memoUi.restoreInput) return;
+        memoUi.restoreInput.value = '';
+        memoUi.restoreInput.click();
+      }
+    });
+    if (memoUi.restoreInput) memoUi.restoreInput.addEventListener('change', onMemoRestoreFilePicked);
+    if (memoUi.restoreCancelBtn) memoUi.restoreCancelBtn.addEventListener('click', cancelMemoRestore);
+    if (memoUi.restoreMergeBtn) memoUi.restoreMergeBtn.addEventListener('click', () => confirmMemoRestore('merge'));
+    if (memoUi.restoreOverwriteBtn) memoUi.restoreOverwriteBtn.addEventListener('click', () => confirmMemoRestore('overwrite'));
+    if (memoUi.restoreBackdrop) memoUi.restoreBackdrop.addEventListener('click', e => {
+      if (e.target === memoUi.restoreBackdrop) cancelMemoRestore();
+    });
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'Escape' || e.key === 'Esc') && memoUi.restoreBackdrop && memoUi.restoreBackdrop.classList.contains('open')) {
+        cancelMemoRestore();
+      }
+    });
+    if (memoUi.pdfCloseBtn) memoUi.pdfCloseBtn.addEventListener('click', closeMemoPdf);
+    if (memoUi.pdfBackdrop) memoUi.pdfBackdrop.addEventListener('click', e => {
+      if (e.target === memoUi.pdfBackdrop) closeMemoPdf();
+    });
+    if (memoUi.attachList) {
+      memoUi.attachList.addEventListener('click', async e => {
+        const btn = e.target.closest && e.target.closest('[data-att-action]');
+        if (!btn) return;
+        const item = btn.closest('.memo-attach-item');
+        if (!item || !item.dataset.attId) return;
+        const id = item.dataset.attId;
+        const action = btn.dataset.attAction;
+        if (action === 'delete') {
+          if (btn.dataset.attConfirm !== '1') {
+            btn.dataset.attConfirm = '1';
+            btn.textContent = '삭제 확인';
+            clearTimeout(btn._memoConfirmTimer);
+            btn._memoConfirmTimer = setTimeout(() => {
+              if (!document.body.contains(btn)) return;
+              btn.dataset.attConfirm = '';
+              btn.textContent = '삭제';
+            }, 3000);
+            return;
+          }
+          clearTimeout(btn._memoConfirmTimer);
+          btn.disabled = true;
+          let att = null;
+          try { att = await window.BudgetMemo.getAttachment(id); } catch (er) {}
+          await deleteMemoAttachment(att || { id });
+          return;
+        }
+        let att = null;
+        try { att = await window.BudgetMemo.getAttachment(id); } catch (er) {}
+        if (!att) { showToast('파일을 불러오지 못했어요.', 2600); return; }
+        if (action === 'open') openMemoAttachment(att);
+        else if (action === 'share') shareMemoAttachment(att);
+      });
+    }
+    syncMemoBusyButtons();
+  }
+
+  function syncMemoBusyButtons() {
+    document.querySelectorAll('[data-memo-action="backup"]').forEach(b => { b.disabled = memoBackupBusy || memoAttachBusy; });
+    document.querySelectorAll('[data-memo-action="restore"]').forEach(b => { b.disabled = memoRestoreBusy || memoAttachBusy; });
+    if (memoUi.attachBtn) memoUi.attachBtn.disabled = memoAttachBusy;
+    if (memoUi.restoreMergeBtn) memoUi.restoreMergeBtn.disabled = memoRestoreBusy || !!memoUi.restoreEmpty;
+    if (memoUi.restoreOverwriteBtn) memoUi.restoreOverwriteBtn.disabled = memoRestoreBusy || !!memoUi.restoreEmpty;
+  }
+
+  async function renderMemoAttachments() {
+    const list = memoUi.attachList;
+    if (!list) return;
+    const seq = ++memoAttachSeq;
+    const p = currentProject;
+    if (!p) { list.innerHTML = ''; if (memoUi.attachCount) memoUi.attachCount.textContent = ''; return; }
+    const key = noteKey(p);
+    if (!window.BudgetMemo) {
+      list.innerHTML = '<div class="memo-attach-empty">첨부 저장 기능을 불러오지 못했어요.</div>';
+      if (memoUi.attachCount) memoUi.attachCount.textContent = '';
+      return;
+    }
+    let rows = [];
+    let err = null;
+    try { rows = await window.BudgetMemo.listForProject(key); } catch (e) { err = e; }
+    if (seq !== memoAttachSeq) return;
+    if (!currentProject || noteKey(currentProject) !== key) return;
+    if (err) {
+      list.innerHTML = '<div class="memo-attach-empty">첨부파일 저장소를 열지 못했어요. 브라우저 저장 공간이 허용되어 있는지 확인해 주세요.</div>';
+      if (memoUi.attachCount) memoUi.attachCount.textContent = '';
+      return;
+    }
+    if (memoUi.attachCount) memoUi.attachCount.textContent = rows.length ? `(${rows.length})` : '';
+    if (!rows.length) {
+      list.innerHTML = '<div class="memo-attach-empty">아직 첨부한 파일이 없어요. PDF·이미지·HWPX·엑셀 등 어떤 파일이든 붙일 수 있어요.</div>';
+      return;
+    }
+    list.innerHTML = rows.map(att => {
+      let shareBtn = '';
+      try {
+        const f = new File([att.blob], att.name, { type: att.type || 'application/octet-stream' });
+        if (memoShareSupported(f)) shareBtn = `<button type="button" class="memo-att-btn" data-att-action="share">공유</button>`;
+      } catch (e) {}
+      return `<div class="memo-attach-item" data-att-id="${escapeHtml(att.id)}">` +
+        `<div class="memo-attach-ico" aria-hidden="true">${memoFileIcon(att)}</div>` +
+        `<div class="memo-attach-info">` +
+          `<div class="memo-attach-name" title="${escapeHtml(att.name)}">${escapeHtml(att.name)}</div>` +
+          `<div class="memo-attach-meta">${memoFmtBytes(att.size)} · ${memoFmtDateTime(att.addedAt)}</div>` +
+        `</div>` +
+        `<div class="memo-attach-ops">` +
+          `<button type="button" class="memo-att-btn" data-att-action="open">열기</button>` +
+          shareBtn +
+          `<button type="button" class="memo-att-btn" data-att-action="delete">삭제</button>` +
+        `</div>` +
+      `</div>`;
+    }).join('');
+  }
+
+  async function reloadAttachedKeys() {
+    try {
+      if (window.BudgetMemo) {
+        const keys = await window.BudgetMemo.allNoteKeys();
+        attachedKeys.clear();
+        keys.forEach(k => attachedKeys.add(k));
+      }
+    } catch (e) {}
+    initNoteSet();
+    renderList();
+    try { if (searchOverlay.wrap && searchOverlay.wrap.classList.contains('open')) renderOverlayList(); } catch (e) {}
+  }
+
+  async function handleMemoFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (memoUi.fileInput) memoUi.fileInput.value = '';
+    if (!files.length || !currentProject) return;
+    if (memoAttachBusy) { showToast('첨부파일을 저장하는 중이에요. 잠시만 기다려 주세요.', 2400); return; }
+    if (!window.BudgetMemo) { showToast('첨부 저장 기능을 불러오지 못했어요.', 3000); return; }
+    const p = currentProject;
+    const key = noteKey(p);
+    memoAttachBusy = true;
+    syncMemoBusyButtons();
+    let saved = 0;
+    const failed = [];
+    for (const f of files) {
+      try {
+        await window.BudgetMemo.addAttachment({
+          noteKey: key,
+          projectCode: String(p.code || ''),
+          projectName: String(p.name || ''),
+          name: f.name,
+          size: f.size,
+          type: f.type || '',
+          addedAt: Date.now(),
+          blob: f,
+        });
+        saved += 1;
+      } catch (e) { failed.push(f.name); }
+    }
+    memoAttachBusy = false;
+    syncMemoBusyButtons();
+    await renderMemoAttachments();
+    await reloadAttachedKeys();
+    if (saved > 0) {
+      // 파일 첨부(IndexedDB 저장 완료) 직후 자동으로 전체 메모+첨부파일 백업 다운로드
+      let backupOk = false;
+      try {
+        const res = await performMemoBackup({ auto: true });
+        backupOk = !!(res && res.downloaded);
+      } catch (e) { backupOk = false; }
+      if (backupOk) {
+        showToast(failed.length
+          ? `첨부파일 ${saved}개 저장 · ${failed.length}개 실패 · 자동 백업 파일을 내려받았어요.`
+          : `첨부파일 ${saved}개 저장 · 자동 백업 파일을 내려받았어요.`, 3600);
+      } else {
+        showToast(`첨부파일 ${saved}개를 저장했어요. 자동 백업은 실패했으니 [메모 백업]을 눌러 주세요.`, 4200);
+      }
+    } else {
+      showToast('첨부파일을 저장하지 못했어요. 파일 크기나 브라우저 저장 공간을 확인해 주세요.', 3800);
+    }
+  }
+
+  function readMemoBackupStatus() {
+    try {
+      const raw = localStorage.getItem(MEMO_BACKUP_STATUS_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function writeMemoBackupStatus(st) {
+    try { localStorage.setItem(MEMO_BACKUP_STATUS_KEY, JSON.stringify(st)); } catch (e) {}
+    renderMemoBackupStatus();
+  }
+  function renderMemoBackupStatus() {
+    const el = memoUi.backupStatus;
+    if (!el) return;
+    const st = readMemoBackupStatus();
+    if (!st || !st.at) { el.textContent = ''; return; }
+    const kind = st.auto ? '자동' : '수동';
+    el.textContent = `최근 백업(${kind}): ${memoFmtDateTime(st.at)} · 메모 ${st.memos || 0}건 · 파일 ${st.files || 0}개`;
+  }
+
+  async function performMemoBackup(opts) {
+    opts = opts || {};
+    if (!window.BudgetMemo) throw new Error('memo_module_missing');
+    const res = await window.BudgetMemo.exportBackup();
+    const ok = triggerPdfDownload(res.blob, res.filename);
+    if (!ok) throw new Error('download_failed');
+    writeMemoBackupStatus({ at: Date.now(), memos: res.memoCount, files: res.fileCount, auto: !!opts.auto });
+    if (!opts.silent) {
+      showToast(`백업 파일을 내려받았어요 · 메모 ${res.memoCount}건 · 파일 ${res.fileCount}개`, 3200);
+    }
+    return Object.assign({ downloaded: true }, res);
+  }
+
+  async function onMemoBackupClick() {
+    if (memoBackupBusy) return;
+    if (memoAttachBusy) { showToast('첨부파일을 저장하는 중이에요. 잠시만 기다려 주세요.', 2400); return; }
+    memoBackupBusy = true;
+    syncMemoBusyButtons();
+    try { await performMemoBackup({ auto: false }); }
+    catch (e) { showToast('백업 파일을 만들지 못했어요. 잠시 후 다시 시도해 주세요.', 3400); }
+    finally { memoBackupBusy = false; syncMemoBusyButtons(); }
+  }
+
+  async function onMemoRestoreFilePicked(e) {
+    const f = e.target.files && e.target.files[0];
+    if (memoUi.restoreInput) memoUi.restoreInput.value = '';
+    if (!f) return;
+    if (!window.BudgetMemo) { showToast('복원 기능을 불러오지 못했어요.', 3000); return; }
+    try {
+      const parsed = await window.BudgetMemo.parseBackupFile(f);
+      pendingMemoRestore = { parsed, fileName: f.name };
+      openMemoRestoreModal(f.name, parsed);
+    } catch (err) {
+      showToast((err && err.message) || '백업 파일을 읽지 못했어요.', 3800);
+    }
+  }
+
+  function openMemoRestoreModal(fileName, parsed) {
+    const memos = (parsed.memos || []).length;
+    const files = (parsed.attachments || []).length;
+    memoUi.restoreFile.textContent = fileName || '';
+    const when = parsed.exportedAt ? memoFmtDateTime(Date.parse(parsed.exportedAt)) : '';
+    let sum = `메모 ${memos}건 · 첨부파일 ${files}개`;
+    if (when) sum += `<small>백업 시각 ${escapeHtml(when)}</small>`;
+    if (parsed.missing) sum += `<small>백업 안에 빠진 첨부파일 ${parsed.missing}개는 건너뛰어요</small>`;
+    memoUi.restoreSummary.innerHTML = sum;
+    memoUi.restoreDesc.textContent = '덮어쓰기는 지금 보관함의 메모·첨부파일을 모두 지우고 백업 내용으로 바꿔요. 병합은 지금 내용을 그대로 두고 백업의 메모·파일을 더해요(같은 메모는 백업 내용으로 바뀜).';
+    const empty = memos === 0 && files === 0;
+    memoUi.restoreEmpty = empty;
+    if (empty) memoUi.restoreDesc.textContent = '이 백업 파일에는 복원할 메모나 첨부파일이 없어요.';
+    syncMemoBusyButtons();
+    memoUi.restoreBackdrop.classList.add('open');
+    pushOverlay('memorestore');
+  }
+  function rawCloseMemoRestore() {
+    if (memoUi.restoreBackdrop) memoUi.restoreBackdrop.classList.remove('open');
+    pendingMemoRestore = null;
+  }
+  function closeMemoRestore() { requestCloseOverlay('memorestore', rawCloseMemoRestore); }
+  function cancelMemoRestore() { pendingMemoRestore = null; closeMemoRestore(); }
+
+  async function confirmMemoRestore(mode) {
+    if (memoRestoreBusy) return;
+    const job = pendingMemoRestore;
+    if (!job) return;
+    memoRestoreBusy = true;
+    syncMemoBusyButtons();
+    try {
+      const res = await window.BudgetMemo.restoreBackup(job.parsed, mode);
+      pendingMemoRestore = null;
+      await reloadAttachedKeys();
+      if (currentProject) {
+        els.sheetNote.value = localStorage.getItem(noteKey(currentProject)) || '';
+        await renderMemoAttachments();
+      }
+      try { if (searchOverlay.wrap && searchOverlay.wrap.classList.contains('open')) renderOverlayList(); } catch (e) {}
+      closeMemoRestore();
+      if (mode === 'overwrite') {
+        showToast(`백업으로 복원했어요 · 메모 ${res.memosWritten}건 · 파일 ${res.filesWritten}개`, 3600);
+      } else {
+        showToast(`백업을 병합했어요 · 메모 ${res.memosWritten}건 · 파일 ${res.filesWritten}개` + (res.filesSkipped ? ` (중복 ${res.filesSkipped}개 제외)` : ''), 3600);
+      }
+    } catch (e) {
+      showToast('복원하지 못했어요. 백업 파일과 브라우저 저장 공간을 확인해 주세요.', 4000);
+    } finally {
+      memoRestoreBusy = false;
+      syncMemoBusyButtons();
+    }
+  }
+
+  function rawCloseMemoPdf() {
+    if (memoUi.pdfBackdrop) memoUi.pdfBackdrop.classList.remove('open');
+    try { if (window.BudgetPdfViewer) window.BudgetPdfViewer.closeViewer(); } catch (e) {}
+    if (memoUi.pdfPages) memoUi.pdfPages.innerHTML = '';
+  }
+  function closeMemoPdf() { requestCloseOverlay('memopdf', rawCloseMemoPdf); }
+
+  async function openMemoPdfAttachment(att) {
+    if (!window.BudgetPdfViewer || !memoUi.pdfBackdrop) {
+      if (triggerPdfDownload(att.blob, att.name)) showToast(`[${att.name}] 파일을 내려받았어요.`, 3000);
+      else showToast('PDF를 열지 못했어요.', 3000);
+      return;
+    }
+    try {
+      const buf = new Uint8Array(await att.blob.arrayBuffer());
+      memoUi.pdfTitle.textContent = att.name;
+      memoUi.pdfSub.textContent = `메모 첨부파일 · ${memoFmtBytes(att.size)}`;
+      memoUi.pdfPages.innerHTML = '<div class="loading-note" style="padding:16px 6px;">PDF 불러오는 중...</div>';
+      memoUi.pdfBackdrop.classList.add('open');
+      const scrollBody = memoUi.pdfPages.closest('.sheet-body');
+      if (scrollBody) scrollBody.scrollTop = 0;
+      window.BudgetPdfViewer.openViewer({
+        container: memoUi.pdfPages,
+        title: att.name,
+        pagesHint: 1,
+        getBytes: () => buf,
+        onError: () => {
+          if (memoUi.pdfPages) memoUi.pdfPages.innerHTML = '<div class="none-box" style="margin:12px 4px;">PDF를 불러오지 못했습니다. 파일이 손상되었을 수 있어요.</div>';
+        },
+      });
+      pushOverlay('memopdf');
+    } catch (e) {
+      showToast('PDF를 열지 못했어요.', 3000);
+    }
+  }
+
+  async function openMemoAttachment(att) {
+    if (!att || !att.blob) { showToast('파일을 불러오지 못했어요.', 2600); return; }
+    if (memoIsImage(att)) {
+      releaseMemoZoomUrl();
+      try {
+        attZoomUrl = URL.createObjectURL(att.blob);
+        openZoom(attZoomUrl, att.name);
+      } catch (e) { showToast('이미지를 열지 못했어요.', 2600); }
+      return;
+    }
+    if (memoIsPdf(att)) { await openMemoPdfAttachment(att); return; }
+    if (triggerPdfDownload(att.blob, att.name)) showToast(`[${att.name}] 파일을 내려받았어요.`, 3000);
+    else showToast('파일을 내려받지 못했어요.', 3000);
+  }
+
+  async function shareMemoAttachment(att) {
+    try {
+      const file = new File([att.blob], att.name, { type: att.type || 'application/octet-stream' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: att.name });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    if (triggerPdfDownload(att.blob, att.name)) showToast(`[${att.name}] 파일을 내려받았어요.`, 3000);
+    else showToast('공유하지 못했어요.', 3000);
+  }
+
+  async function deleteMemoAttachment(att) {
+    try { await window.BudgetMemo.deleteAttachment(att.id); }
+    catch (e) { showToast('첨부파일을 삭제하지 못했어요.', 3000); return; }
+    await renderMemoAttachments();
+    await reloadAttachedKeys();
+    showToast('첨부파일을 삭제했어요.', 2400);
+  }
+
+  function initMemoModule() {
+    buildMemoUi();
+    reloadAttachedKeys();
+    renderMemoBackupStatus();
+  }
+
   initHistoryGuard();
   initCodeCounts();
   initNoteSet();
+  initMemoModule();
   renderHero();
   renderExtraRefMenu();
   renderDeptChips();
