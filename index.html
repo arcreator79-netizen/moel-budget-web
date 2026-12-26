@@ -2986,6 +2986,22 @@
   .exit-desc { margin: 7px 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--quiet); word-break: keep-all; }
   .exit-actions { display: flex; gap: 8px; }
   .exit-actions .exit-btn { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 10px; font-size: 14px; }
+
+  /* ---- 집행현황 표: 가로 스크롤 시 첫 열(연도) 왼쪽 고정 ---- */
+  table.exec-table { --exec-stick-bg: #FFFFFF; --exec-stick-head-bg: #F3F4F6; --exec-stick-nov-bg: #E8EFFD; --exec-stick-line: rgb(0 0 0 / .14); }
+  table.exec-table th:first-child,
+  table.exec-table td:first-child {
+    position: sticky; left: 0; z-index: 1;
+    min-width: 68px;
+    white-space: nowrap;
+    background: var(--exec-stick-bg);
+    box-shadow: inset -1px 0 0 var(--exec-stick-line), 2px 0 6px -3px rgb(0 0 0 / .22);
+  }
+  table.exec-table th:first-child { z-index: 2; background: var(--exec-stick-head-bg); }
+  table.exec-table tr.row-nov td:first-child { background: var(--exec-stick-nov-bg); }
+  @media (prefers-color-scheme: dark) {
+    table.exec-table { --exec-stick-bg: #1B1D22; --exec-stick-head-bg: #2D2F34; --exec-stick-nov-bg: #2C3445; --exec-stick-line: rgb(255 255 255 / .18); }
+  }
 </style>
 
 </head>
