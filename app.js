@@ -16,7 +16,7 @@
   // ---- 뒤로가기 스택: 창이 열려 있으면 앱이 닫히기 전에 열린 창부터 닫는다 ----
   const overlayStack = [];
   let historyOk = true;
-  try { history.replaceState({ ov: null }, ''); } catch (e) { historyOk = false; }
+  // 히스토리 초기 상태(replaceState)와 메인 가드 설치는 initHistoryGuard()에서 한다.
 
   let toastTimer = null;
   function showToast(msg, durationMs) {
@@ -2415,55 +2415,237 @@
   if (els.sharePdfBtn) els.sharePdfBtn.addEventListener('click', () => { if (!els.sharePdfBtn.disabled) shareProjectPdf(); });
   if (els.sharePdfViewerBtn) els.sharePdfViewerBtn.addEventListener('click', () => { if (!els.sharePdfViewerBtn.disabled) shareProjectPdf(); });
 
-  // ---- 뒤로가기(history) 스택으로 창 닫기 관리 ----
+  // ---- 뒤로가기(history) 스택으로 창 닫기 + 메인 종료 확인 관리 ----
+  // 히스토리 항목 상태: { ov: <열린 팝업 이름|null>, guard: <메인 가드 항목이면 true>, d: <쌓인 팝업 수> }
+  // · 팝업은 열릴 때마다 pushState로 하나씩 쌓고, 부모 팝업은 아래에 그대로 둔다(뒤로가기 → 자식 → 부모 → 메인).
+  // · 스택 맨 아래에는 항상 '가드' 항목을 두어, 메인에서 뒤로가기를 누르면 앱이 바로 닫히지 않고
+  //   가드 아래의 앱 진입 항목으로 가면서 popstate → 종료 확인 모달이 뜨게 한다.
+  function overlayRoot(name) {
+    switch (name) {
+      case 'detail': return els.modalBackdrop;
+      case 'summary': return summaryModal.backdrop;
+      case 'search': return searchOverlay.wrap;
+      case 'zoom': return zv.wrap;
+      case 'extraref': return els.extraRefBackdrop;
+      case 'congress': return els.congressBackdrop;
+      case 'transfer': return els.transferBackdrop;
+      case 'nationaljobs': return els.nationalJobsBackdrop;
+      case 'futurefund': return els.futureFundBackdrop;
+      case 'supp26': return els.supp26Backdrop;
+      case 'kukchwi': return els.kukchwiBackdrop;
+      case 'fundbalance': return els.fundBalanceBackdrop;
+      case 'copyfallback': return els.copyFallbackBackdrop;
+      case 'pdfviewer': return els.pdfViewerBackdrop;
+      default: return null;
+    }
+  }
+  function rawCloseByName(name) {
+    if (name === 'zoom') rawCloseZoom();
+    else if (name === 'summary') rawCloseSummary();
+    else if (name === 'detail') rawCloseDetail();
+    else if (name === 'search') finishCloseSearch();
+    else if (name === 'extraref') rawCloseExtraRef();
+    else if (name === 'congress') rawCloseCongress();
+    else if (name === 'transfer') rawCloseTransfer();
+    else if (name === 'nationaljobs') rawCloseNationalJobs();
+    else if (name === 'futurefund') rawCloseFutureFund();
+    else if (name === 'supp26') rawCloseSupp26();
+    else if (name === 'kukchwi') rawCloseKukchwi();
+    else if (name === 'fundbalance') rawCloseFundBalance();
+    else if (name === 'copyfallback') rawCloseCopyFallback();
+    else if (name === 'pdfviewer') rawClosePdfViewer();
+  }
+  function closeTopOverlay() {
+    const top = overlayStack.pop();
+    if (!top) return;
+    const root = overlayRoot(top);
+    if (root) root.style.zIndex = '';
+    rawCloseByName(top);
+  }
+  function closeAllOverlays() {
+    while (overlayStack.length) closeTopOverlay();
+  }
+
+  function histState() { try { return history.state || {}; } catch (e) { return {}; } }
+  function isGuardState(st) { return !!(st && st.guard && !st.ov); }
+
+  // 메인 상태의 '가드' 히스토리 항목을 잡는다. Chrome History Manipulation Intervention은
+  // 사용자 상호작용 없이 만든 항목을 뒤로가기에서 건너뛰므로, 초기 로드(자동 로그인) 직후 한 번 잡고
+  // 첫 터치·키 입력 때도 다시 확인해 잡는다(사용자 상호작용이 생기면 건너뜀 표시도 풀린다).
+  function armMainGuard() {
+    if (!historyOk || overlayStack.length || exitConfirmOpen) return false;
+    if (isGuardState(histState())) return true;
+    try { history.pushState({ ov: null, guard: true, d: 0 }, ''); } catch (e) { historyOk = false; return false; }
+    return isGuardState(histState());
+  }
+
+  function ensureGuardBase() {
+    if (overlayStack.length || !historyOk) return;
+    if (isGuardState(histState())) return;
+    try { history.pushState({ ov: null, guard: true, d: 0 }, ''); } catch (e) { historyOk = false; return; }
+    if (!isGuardState(histState())) {
+      // pushState가 건너뛰어진 환경이면 현재 항목을 가드로 바꿔 둔다.
+      try { history.replaceState({ ov: null, guard: true, d: 0 }, ''); } catch (e) { historyOk = false; }
+    }
+  }
+
   function pushOverlay(name) {
+    ensureGuardBase();
     overlayStack.push(name);
+    const root = overlayRoot(name);
+    if (root) {
+      // 백드롭은 모두 z-index 80이라, 나중에 연 팝업이 항상 위에 오도록 쌓인 순서만큼 올린다.
+      root.style.zIndex = String((name === 'zoom' ? 100 : 80) + overlayStack.length * 2);
+    }
     if (historyOk) {
-      try { history.pushState({ ov: name }, ''); } catch (e) { historyOk = false; }
+      try { history.pushState({ ov: name, guard: false, d: overlayStack.length }, ''); } catch (e) { historyOk = false; }
     }
   }
-  function swapTopOverlay(fromName, toName) {
-    // 검색 오버레이·국회 증감 목록에서 사업을 연 경우: 뒤로가기 한 번에 목록으로 돌아가도록 항목을 바꿔 끼운다
-    if (overlayStack.length && overlayStack[overlayStack.length - 1] === fromName) {
-      overlayStack[overlayStack.length - 1] = toName;
-      if (historyOk) { try { history.replaceState({ ov: toName }, ''); } catch (e) {} }
-      return true;
-    }
-    pushOverlay(toName);
-    return false;
-  }
+
+  let pendingBackDepth = 0;
   function requestCloseOverlay(name, rawClose) {
-    const top = overlayStack[overlayStack.length - 1];
-    if (top === name) {
-      if (historyOk) {
-        try { history.back(); return; } catch (e) { historyOk = false; }
-      }
-      overlayStack.pop();
+    const i = overlayStack.lastIndexOf(name);
+    if (i < 0) { rawClose(); return; }
+    if (i !== overlayStack.length - 1) {
+      // 맨 위가 아닌 팝업을 직접 닫는 경우: 화면만 닫고 스택에서 뺀다.
+      overlayStack.splice(i, 1);
       rawClose();
       return;
     }
-    const i = overlayStack.lastIndexOf(name);
-    if (i >= 0) overlayStack.splice(i, 1);
-    rawClose();
+    const depth = overlayStack.length;
+    if (!historyOk) { closeTopOverlay(); return; }
+    pendingBackDepth = depth;
+    try {
+      history.back();
+    } catch (e) {
+      historyOk = false;
+      pendingBackDepth = 0;
+      closeTopOverlay();
+      return;
+    }
+    // popstate가 끝내 오지 않으면(히스토리 항목이 어긋난 경우) 직접 닫는 폴백
+    setTimeout(() => {
+      if (pendingBackDepth === depth && overlayStack.length === depth) {
+        pendingBackDepth = 0;
+        closeTopOverlay();
+      }
+    }, 800);
   }
+
+  let exiting = false;
+  let exitBackCount = 0;
   window.addEventListener('popstate', () => {
-    const top = overlayStack.pop();
-    if (!top) return;
-    if (top === 'zoom') rawCloseZoom();
-    else if (top === 'summary') rawCloseSummary();
-    else if (top === 'detail') rawCloseDetail();
-    else if (top === 'search') finishCloseSearch();
-    else if (top === 'extraref') rawCloseExtraRef();
-    else if (top === 'congress') rawCloseCongress();
-    else if (top === 'transfer') rawCloseTransfer();
-    else if (top === 'nationaljobs') rawCloseNationalJobs();
-    else if (top === 'futurefund') rawCloseFutureFund();
-    else if (top === 'supp26') rawCloseSupp26();
-    else if (top === 'kukchwi') rawCloseKukchwi();
-    else if (top === 'fundbalance') rawCloseFundBalance();
-    else if (top === 'copyfallback') rawCloseCopyFallback();
-    else if (top === 'pdfviewer') rawClosePdfViewer();
+    pendingBackDepth = 0;
+    if (exiting) {
+      // 종료 처리 중: 아직 같은 문서의 이전 항목이 남아 있으면 계속 나간다.
+      exitBackCount += 1;
+      if (exitBackCount <= 12) {
+        try { history.back(); } catch (e) {}
+        return;
+      }
+      exiting = false;
+      return;
+    }
+    const st = histState();
+    const target = st.ov || null;
+    if (!target) {
+      closeAllOverlays();
+      if (st.guard) {
+        // 가드 항목으로 돌아왔다(앞으로가기 등) → 메인 상태
+        if (exitConfirmOpen) hideExitConfirm();
+      } else {
+        // 가드를 지나 앱 진입 항목으로 돌아왔다 → 바로 나가지 않고 종료 여부를 묻는다
+        showExitConfirm();
+      }
+      return;
+    }
+    const idx = overlayStack.lastIndexOf(target);
+    if (idx >= 0) {
+      while (overlayStack.length > idx + 1) closeTopOverlay();
+    } else {
+      // 새로고침 전에 쌓인 항목 등 이 스택에 없는 상태로 돌아온 경우
+      closeAllOverlays();
+    }
   });
+
+  // ---- 메인 화면 뒤로가기 → 종료 확인 모달 ----
+  const exitConfirm = {
+    backdrop: document.getElementById('exitConfirmBackdrop'),
+    cancelBtn: document.getElementById('exitConfirmCancelBtn'),
+    exitBtn: document.getElementById('exitConfirmExitBtn'),
+    desc: document.getElementById('exitConfirmDesc'),
+  };
+  let exitConfirmOpen = false;
+  let exitAttempt = 0;
+  const EXIT_DESC_DEFAULT = '앱을 나가시겠어요? 계속 보려면 [계속 보기]를 눌러 주세요.';
+
+  function showExitConfirm() {
+    if (!exitConfirm.backdrop || exitConfirmOpen) return;
+    exitConfirmOpen = true;
+    if (exitConfirm.desc) exitConfirm.desc.textContent = EXIT_DESC_DEFAULT;
+    exitConfirm.backdrop.classList.add('open');
+  }
+  function hideExitConfirm() {
+    exitConfirmOpen = false;
+    if (exitConfirm.backdrop) exitConfirm.backdrop.classList.remove('open');
+  }
+  function cancelExit() {
+    hideExitConfirm();
+    armMainGuard();
+  }
+  function isStandaloneMode() {
+    try {
+      if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: minimal-ui)').matches)) return true;
+    } catch (e) {}
+    return window.navigator.standalone === true;
+  }
+  function performExit() {
+    hideExitConfirm();
+    const attempt = ++exitAttempt;
+    exiting = true;
+    exitBackCount = 0;
+    let left = false;
+    const markLeft = () => { left = true; exiting = false; };
+    window.addEventListener('pagehide', markLeft, { once: true });
+    window.addEventListener('beforeunload', markLeft, { once: true });
+    // 1) 홈 화면에 추가한 PWA(단독 창)에서는 window.close()로 닫는다.
+    let triedClose = false;
+    if (isStandaloneMode()) {
+      try { window.close(); triedClose = true; } catch (e) {}
+    }
+    // 2) 일반 브라우저 탭: 가드가 소진된 지금 항목에서 history.back() → 이전 페이지(앱 밖)로 나간다.
+    setTimeout(() => {
+      if (left || attempt !== exitAttempt) return;
+      if (triedClose && (document.hidden || window.closed)) return;
+      try { history.back(); } catch (e) {}
+      // 3) 돌아갈 항목이 없는 첫 항목이면 브라우저가 창을 닫아 주지 않는다 → 안내
+      setTimeout(() => {
+        if (left || attempt !== exitAttempt || document.hidden || window.closed) return;
+        exiting = false;
+        showToast('탭을 바로 닫을 수 없어요. 기기의 뒤로가기를 한 번 더 누르거나 탭을 닫아 주세요.', 4200);
+      }, 700);
+    }, triedClose ? 220 : 0);
+  }
+  if (exitConfirm.cancelBtn) exitConfirm.cancelBtn.addEventListener('click', cancelExit);
+  if (exitConfirm.exitBtn) exitConfirm.exitBtn.addEventListener('click', performExit);
+  if (exitConfirm.backdrop) exitConfirm.backdrop.addEventListener('click', e => {
+    if (e.target === exitConfirm.backdrop) cancelExit();
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Escape' || e.key === 'Esc') && exitConfirmOpen) cancelExit();
+  });
+
+  function onUserGesture() {
+    if (exitConfirmOpen) return;
+    if (!overlayStack.length) armMainGuard();
+  }
+  function initHistoryGuard() {
+    if (!historyOk) return;
+    try { history.replaceState({ ov: null, guard: false, d: 0 }, ''); } catch (e) { historyOk = false; return; }
+    armMainGuard();
+    window.addEventListener('pointerdown', onUserGesture, true);
+    window.addEventListener('keydown', onUserGesture, true);
+  }
 
   function rawCloseDetail() {
     els.modalBackdrop.classList.remove('open');
@@ -2733,9 +2915,8 @@
     if (!row) return;
     searchOverlay.input.blur();
     const code = row.dataset.code, name = row.dataset.name, pdf = row.dataset.pdf || '';
-    swapTopOverlay('search', 'detail');
-    finishCloseSearch();
-    openProject(code, name, pdf, { noHistory: true });
+    // 검색 오버레이는 아래에 그대로 두고 사업 상세를 위에 쌓는다 → 뒤로가기 한 번에 검색 결과로 돌아온다.
+    openProject(code, name, pdf);
   });
 
   // Fullscreen zoom viewer logic (native scroll container so Android drawer doesn't intercept horizontal drag)
@@ -3021,13 +3202,13 @@
   // ---------------------------------------------------------------- 추가참고 통합 메뉴
   // 앞으로 참고 자료가 늘면 EXTRA_REFS 에 항목 하나만 추가하면 된다(제목·요약·열 모달·스택 이름).
   const EXTRA_REF_OPENERS = {
-    supp26: () => openSupp26Modal({ noHistory: true }),
-    congress: () => openCongressModal({ noHistory: true }),
-    futurefund: () => openFutureFundModal({ noHistory: true }),
-    nationaljobs: () => openNationalJobsModal({ noHistory: true }),
-    transfer: () => openTransferModal({ noHistory: true }),
-    kukchwi: () => openKukchwiModal({ noHistory: true }),
-    fundbalance: () => openFundBalanceModal({ noHistory: true }),
+    supp26: () => openSupp26Modal(),
+    congress: () => openCongressModal(),
+    futurefund: () => openFutureFundModal(),
+    nationaljobs: () => openNationalJobsModal(),
+    transfer: () => openTransferModal(),
+    kukchwi: () => openKukchwiModal(),
+    fundbalance: () => openFundBalanceModal(),
   };
   const EXTRA_REFS = ((window.BudgetFunds && window.BudgetFunds.EXTRA_REFS) || []).map(r => Object.assign({}, r, { open: EXTRA_REF_OPENERS[r.id] || (() => {}) }));
 
@@ -3066,9 +3247,8 @@
     if (!row) return;
     const item = EXTRA_REFS.find(r => r.id === row.dataset.ref);
     if (!item) return;
-    // 메뉴 항목의 히스토리 칸을 그대로 대상 모달로 바꿔 끼운다(뒤로가기·닫기 → 메인).
-    swapTopOverlay('extraref', item.overlay);
-    rawCloseExtraRef();
+    // 부모(추가참고 메뉴)는 아래에 그대로 두고 고른 참고자료 팝업을 위에 쌓는다.
+    // → 뒤로가기 한 번에 참고자료가 닫히고 추가참고 메뉴로 돌아온다.
     item.open();
   });
 
@@ -3180,9 +3360,8 @@
     const row = e.target.closest('.cg-row[data-code]');
     if (!row) return;
     const code = row.dataset.code, name = row.dataset.name, pdf = row.dataset.pdf || '';
-    swapTopOverlay('congress', 'detail');
-    rawCloseCongress();
-    openProject(code, name, pdf, { noHistory: true });
+    // 국회 증감 목록은 아래에 그대로 두고 사업 상세를 위에 쌓는다.
+    openProject(code, name, pdf);
   });
 
   // ---------------------------------------------------------------- 전남광주통합특별시 이관 사업 총괄표
@@ -3269,9 +3448,8 @@
     const code = btn.dataset.code, pdf = btn.dataset.pdf || '';
     const lite = findLiteProject(code, '', pdf);
     if (!lite) return;
-    swapTopOverlay('transfer', 'detail');
-    rawCloseTransfer();
-    openProject(lite.code, lite.name, lite.pdf_file || '', { noHistory: true });
+    // 이관 총괄표는 아래에 그대로 두고 사업 상세를 위에 쌓는다.
+    openProject(lite.code, lite.name, lite.pdf_file || '');
   });
 
   // ---------------------------------------------------------------- 국민일자리 프로젝트 총괄표
@@ -3386,9 +3564,8 @@
     const btn = e.target.closest('.nj-code[data-code]');
     if (!btn) return;
     const code = btn.dataset.code, name = btn.dataset.name || '', pdf = btn.dataset.pdf || '';
-    swapTopOverlay('nationaljobs', 'detail');
-    rawCloseNationalJobs();
-    openProject(code, name, pdf, { noHistory: true });
+    // 국민일자리 총괄표는 아래에 그대로 두고 사업 상세를 위에 쌓는다.
+    openProject(code, name, pdf);
   });
 
   // ---------------------------------------------------------------- 미래대응기금 총괄표
@@ -3512,9 +3689,8 @@
     const row = e.target.closest('.ff-row[data-code]');
     if (!row) return;
     const code = row.dataset.code, name = row.dataset.name || '', pdf = row.dataset.pdf || '';
-    swapTopOverlay('futurefund', 'detail');
-    rawCloseFutureFund();
-    openProject(code, name, pdf, { noHistory: true });
+    // 미래대응기금 총괄표는 아래에 그대로 두고 사업 상세를 위에 쌓는다.
+    openProject(code, name, pdf);
   });
 
   // ---------------------------------------------------------------- '26년 1회 추경 총괄표
@@ -3647,9 +3823,8 @@
       const code = link.dataset.code;
       const lp = allItems().find(p => p.code === code);
       if (lp) {
-        swapTopOverlay('supp26', 'detail');
-        rawCloseSupp26();
-        openProject(lp.code, lp.name, lp.pdf_file || '', { noHistory: true });
+        // 26년 추경 총괄표는 아래에 그대로 두고 사업 상세를 위에 쌓는다.
+        openProject(lp.code, lp.name, lp.pdf_file || '');
       }
       return;
     }
@@ -3842,6 +4017,7 @@
     if (!(opts && opts.noHistory)) pushOverlay('fundbalance');
   }
 
+  initHistoryGuard();
   initCodeCounts();
   initNoteSet();
   renderHero();

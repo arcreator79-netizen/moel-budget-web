@@ -2967,6 +2967,25 @@
   .lock-foot { margin-top: 16px; font-size: 11px; color: var(--faint, #9AA0A8); }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   html.lock-only, html.lock-only body { overflow: hidden; }
+
+  /* ---- 메인 화면 뒤로가기 → 종료 확인 모달 ---- */
+  .exit-backdrop { z-index: 95; align-items: center; padding: 20px; }
+  .exit-card {
+    width: 100%; max-width: 320px;
+    background: var(--card); color: var(--text);
+    border-radius: 20px; padding: 22px 18px 16px; text-align: center;
+    box-shadow: 0 16px 40px rgb(0 0 0 / .26);
+  }
+  .exit-icon {
+    width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 14px;
+    background: var(--blue-bg); color: #1c699e;
+    display: flex; align-items: center; justify-content: center;
+  }
+  @media (prefers-color-scheme: dark) { .exit-icon { color: var(--blue); } }
+  .exit-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+  .exit-desc { margin: 7px 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--quiet); word-break: keep-all; }
+  .exit-actions { display: flex; gap: 8px; }
+  .exit-actions .exit-btn { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 10px; font-size: 14px; }
 </style>
 
 </head>
@@ -3444,6 +3463,20 @@
     </div>
     <div class="sheet-body pdf-sheet-body" id="pdfViewerBody" style="padding: 0 0 calc(24px + env(safe-area-inset-bottom));">
       <div class="detail-pages pdf-pages" id="pdfViewerPages"></div>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop exit-backdrop" id="exitConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle" aria-describedby="exitConfirmDesc">
+  <div class="exit-card">
+    <div class="exit-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </div>
+    <h2 class="exit-title" id="exitConfirmTitle">앱을 종료할까요?</h2>
+    <p class="exit-desc" id="exitConfirmDesc">앱을 나가시겠어요? 계속 보려면 [계속 보기]를 눌러 주세요.</p>
+    <div class="exit-actions">
+      <button type="button" class="btn-ghost exit-btn" id="exitConfirmCancelBtn">계속 보기</button>
+      <button type="button" class="btn-primary exit-btn" id="exitConfirmExitBtn">종료</button>
     </div>
   </div>
 </div>
