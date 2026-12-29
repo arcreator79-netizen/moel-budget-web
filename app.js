@@ -2206,7 +2206,11 @@
         }
         return `<div class="ext-group-head">${escapeHtml(it.badge)}</div>`;
       }
-      const head = `<div class="ext-head"><span class="ext-badge">${escapeHtml(it.badge)}</span>${it.grade ? `<span class="ext-grade">${escapeHtml(it.grade)}</span>` : ''}${it.meta ? `<span class="ext-meta">${escapeHtml(it.meta)}</span>` : ''}</div>`;
+      /* v1.4.42: 통합 재정사업 성과평가 결과 등급 색 */
+      const gradeTone = /^\s*(감액|폐지[·・\s]?통합)\s*$/.test(it.grade || '') ? ' tone-down'
+        : /^\s*사업개선\s*$/.test(it.grade || '') ? ' tone-improve'
+        : /^\s*정상추진\s*$/.test(it.grade || '') ? ' tone-ok' : '';
+      const head = `<div class="ext-head"><span class="ext-badge">${escapeHtml(it.badge)}</span>${it.grade ? `<span class="ext-grade${gradeTone}">${escapeHtml(it.grade)}</span>` : ''}${it.meta ? `<span class="ext-meta">${escapeHtml(it.meta)}</span>` : ''}</div>`;
       const body = it.paras.length ? `<div class="ext-body">${bodyHtml(it.paras)}</div>` : '';
       const acts = (it.acts && it.acts.length) ? it.acts.map(a => {
         const ah = `<div class="ext-act-head"><span class="ext-act-arrow">↳</span><span class="ext-act-badge">(${escapeHtml(a.badge || '조치')})</span>${a.grade ? `<span class="ext-grade">${escapeHtml(a.grade)}</span>` : ''}${a.meta ? `<span class="ext-meta">${escapeHtml(a.meta)}</span>` : ''}</div>`;

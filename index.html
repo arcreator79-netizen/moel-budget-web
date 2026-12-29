@@ -1893,6 +1893,10 @@
     background: var(--blue-bg); color: var(--blue);
   }
   .ext-meta { font-size: 11px; color: var(--quiet); }
+  /* v1.4.42: 통합 재정사업 성과평가 등급 색 — 감액·폐지·통합=빨강, 사업개선=주황, 정상추진=초록 (그 외 양호 등은 기존 파랑 유지) */
+  .ext-grade.tone-down { background: var(--red-bg); color: var(--red); }
+  .ext-grade.tone-improve { background: var(--amber-bg); color: var(--amber); }
+  .ext-grade.tone-ok { background: var(--green-bg); color: var(--green); }
   .ext-body { margin-top: 6px; min-width: 0; overflow-wrap: anywhere; }
   .ext-p { font-size: 12.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; margin: 0 0 5px; }
   .ext-p:last-child, .ext-li:last-child { margin-bottom: 0; }
@@ -5386,11 +5390,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.41"></script>
-<script src="static-api.js?v=1.4.41"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.41"></script>
-<script src="pdf-viewer.js?v=1.4.41"></script>
-<script src="memo-store.js?v=1.4.41"></script>
-<script src="lock.js?v=1.4.41"></script>
+<script src="crypto-core.js?v=1.4.42"></script>
+<script src="static-api.js?v=1.4.42"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.42"></script>
+<script src="pdf-viewer.js?v=1.4.42"></script>
+<script src="memo-store.js?v=1.4.42"></script>
+<script src="lock.js?v=1.4.42"></script>
 </body>
 </html>
