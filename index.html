@@ -174,7 +174,8 @@
     flex-shrink: 0;
     margin-left: auto;
   }
-  /* v1.4.21: 총액 오른쪽 빈 공간의 미니 벤다이어그램 '프로그램별' 버튼 (반투명 유리질감 · 높이 = 오른쪽 2단 스택 58px) */
+  /* v1.4.38: 히어로 가운데 '예산구조' 3D 화이트 입체 키캡 버튼 (확정 시안 A-2)
+     폰에서는 컴팩트(70~80px대) · 태블릿/PC(≥720px)에서는 아이콘+라벨 가로 배치의 넉넉한 키캡으로 키운다. */
   .hero-program {
     appearance: none;
     -webkit-appearance: none;
@@ -185,51 +186,73 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    min-width: 74px;
+    min-width: 78px;
     min-height: 58px;
-    padding: 4px 9px 5px;
+    padding: 4px 8px 5px;
     border-radius: 13px;
-    border: 1px solid rgba(255, 255, 255, 0.44);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.10) 55%, rgba(255, 255, 255, 0.06) 100%), rgba(9, 34, 62, 0.30);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), inset 0 -1px 0 rgba(3, 18, 38, 0.30), 0 4px 11px rgba(3, 18, 38, 0.34), 0 1px 2px rgba(3, 18, 38, 0.28);
-    color: #FFFFFF;
+    border: 1.5px solid #FFFFFF;
+    border-bottom-color: #B4CEF0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F1F7FF 52%, #DCEBFF 100%);
+    box-shadow: 0 4px 0 #89B0DC, 0 8px 16px rgba(3, 18, 38, 0.45), inset 0 1.5px 0 #FFFFFF;
+    color: #0A274A;
     font: inherit;
     cursor: pointer;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+    transition: background .15s ease, border-color .12s ease, box-shadow .12s ease, transform .1s ease;
   }
   .hero-program:hover {
-    border-color: rgba(255, 255, 255, 0.64);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.16) 55%, rgba(255, 255, 255, 0.10) 100%), rgba(9, 34, 62, 0.26);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), inset 0 -1px 0 rgba(3, 18, 38, 0.30), 0 6px 14px rgba(3, 18, 38, 0.40), 0 1px 2px rgba(3, 18, 38, 0.28);
+    background: linear-gradient(180deg, #FFFFFF 0%, #F5FAFF 52%, #E3F0FF 100%);
+    box-shadow: 0 4px 0 #7FA8D8, 0 10px 18px rgba(3, 18, 38, 0.50), inset 0 1.5px 0 #FFFFFF;
+    transform: translateY(-1px);
   }
   .hero-program:active {
-    border-color: rgba(255, 255, 255, 0.50);
-    background: linear-gradient(180deg, rgba(4, 24, 46, 0.36) 0%, rgba(4, 24, 46, 0.24) 100%), rgb(8 30 56 / .30);
-    box-shadow: inset 0 2px 5px rgba(3, 18, 38, 0.46), inset 0 1px 1px rgba(3, 18, 38, 0.36);
-    transform: translateY(1px) scale(.985);
+    border-bottom-color: #A5C3E8;
+    background: linear-gradient(180deg, #EAF2FF 0%, #DDEAFF 55%, #CFE2FF 100%);
+    box-shadow: 0 2px 0 #89B0DC, 0 3px 8px rgba(3, 18, 38, 0.38), inset 0 1.5px 2px rgba(60, 100, 160, 0.20);
+    transform: translateY(2px);
   }
   .hero-program:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.95);
-    outline-offset: 2px;
+    outline: 2px solid #FFFFFF;
+    outline-offset: 3px;
   }
   .hero-program-venn {
     display: block;
     width: 38px;
-    height: 20.3px;
+    height: 21.375px;
     overflow: visible;
-    filter: drop-shadow(0 1px 2px rgba(3, 18, 38, 0.32));
+    filter: drop-shadow(0 1px 1px rgba(10, 39, 74, 0.16));
+  }
+  .hero-program-text {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    line-height: 1;
   }
   .hero-program-label {
     font-size: 11.5px;
     font-weight: 800;
     line-height: 1.15;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     white-space: nowrap;
-    text-shadow: 0 1px 1px rgba(3, 18, 38, 0.35);
+    color: #0A274A;
+  }
+  .hero-program-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    padding: 0 0 1px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: #1D4ED8;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    flex-shrink: 0;
   }
   .hero-label {
     font-size: 12px;
@@ -328,10 +351,11 @@
   @media (max-width: 420px) {
     .hero { padding: 9px 12px; }
     .hero-head { gap: 6px; }
-    /* 360px에서도 총액(한 줄) + 미니 벤다이어그램 버튼 + 2단 스택이 겹침 없이 들어가도록 미세 조정 */
+    /* 360px에서도 총액(한 줄) + 3D 예산구조 버튼 + 2단 스택이 겹침 없이 들어가도록 미세 조정 */
     .hero-figure { font-size: clamp(18.5px, 5.3vw, 22px); }
-    .hero-program { min-width: clamp(66px, 17.5vw, 80px); min-height: 58px; padding: 3px 5px 4px; gap: 2px; border-radius: 12px; }
-    .hero-program-venn { width: clamp(30px, 8.4vw, 36px); height: clamp(16px, 4.48vw, 19.2px); }
+    .hero-program { min-width: clamp(68px, 18.5vw, 82px); min-height: 58px; padding: 3px 3px 4px; gap: 2px; border-radius: 12px; }
+    .hero-program-venn { width: clamp(32px, 8.8vw, 37px); height: clamp(18px, 4.95vw, 20.8px); }
+    .hero-program-text { gap: 2px; }
     .hero-program-label { font-size: 10.5px; line-height: 1.15; }
     .hero-btn, .hero-link { font-size: 11px; padding: 0 7px 0 8px; min-width: 104px; width: 104px; height: 28px; }
     .hero-stats { gap: 4px; }
@@ -339,6 +363,19 @@
     .hero-stat.hero-stat-wide { padding: 8px 10px; }
     .hsw-main { gap: 7px; }
     .hsw-sep { height: 24px; }
+  }
+  /* v1.4.38: 태블릿·PC(≥720px)에서는 여유 있는 가로형 3D 키캡으로 키운다 */
+  @media (min-width: 720px) {
+    .hero-program {
+      flex-direction: row;
+      gap: 10px;
+      min-width: 168px;
+      min-height: 58px;
+      padding: 6px 24px;
+    }
+    .hero-program-venn { width: 48px; height: 27px; }
+    .hero-program-text { gap: 5px; }
+    .hero-program-label { font-size: 14px; letter-spacing: -0.015em; }
   }
 
   .card {
@@ -3668,10 +3705,42 @@
   .pr-chip[aria-pressed="true"] { background: var(--ex-accent); border-color: var(--ex-accent); color: var(--ex-on-accent); }
   .pr-sel { font-size: 12px; font-weight: 800; color: var(--ex-accent); white-space: nowrap; }
   .pr-sel:empty { display: none; }
-  .pr-bar-hint { font-size: 11.5px; font-weight: 600; color: var(--ex-sub); line-height: 1.4; flex: 1 1 auto; min-width: 0; text-align: right; }
+  /* v1.4.38: 안내 문구를 벤다이어그램 그림 박스 우측 하단 필 배지로 이동(상단 안내줄 제거) */
+  .pr-hint-badge {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 8px 8px auto;
+    padding: 6px 12px 6px 10px;
+    border-radius: 999px;
+    background: #1D4ED8;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    max-width: calc(100% - 16px);
+    box-shadow: 0 2px 6px rgba(13, 34, 70, 0.24);
+  }
+  .pr-hint-ico {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pr-hint-badge { background: #93C5FD; color: #0B1B33; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+    .pr-hint-ico { border-color: #0B1B33; }
+  }
 
   .pr-stage {
     position: relative; border-radius: 16px; border: 1px solid var(--ex-line); overflow: hidden;
+    display: flex; flex-direction: column;
     padding: 4px 4px 2px;
     background:
       radial-gradient(circle at 10% 12%, rgb(37 99 235 / .10), transparent 42%),
@@ -3862,7 +3931,7 @@
     #programOverlay .sheet-pr .sheet-head { padding: 16px 16px 6px; }
     .pr-title { font-size: 17px; }
     .pr-body { padding-left: 14px; padding-right: 14px; }
-    .pr-bar-hint { flex-basis: 100%; text-align: left; }
+    .pr-hint-badge { margin: 0 4px 6px auto; padding: 5px 10px 5px 9px; font-size: 11px; gap: 5px; }
     .pr-fc { padding: 11px 10px 10px; }
     .pr-fc-title { font-size: 16.5px; }
     .pr-fc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -4561,25 +4630,23 @@
           <div class="hero-figure" id="heroTotal">-</div>
         </div>
         <button type="button" class="hero-program" id="openProgramBtn" aria-label="'27년 예산 예산구조·프로그램별·대상·테마별 현황 보기">
-          <svg class="hero-program-venn" viewBox="0 0 60 32" aria-hidden="true" focusable="false">
-            <g style="mix-blend-mode:screen">
-              <rect x="6" y="4" width="48" height="6" rx="3" fill="#7DD3FC" fill-opacity=".72"/>
-              <rect x="6" y="13" width="30" height="6" rx="3" fill="#FFFFFF" fill-opacity=".50"/>
-              <rect x="39" y="13" width="15" height="6" rx="3" fill="#99F6E4" fill-opacity=".60"/>
-              <rect x="6" y="22" width="15" height="6" rx="3" fill="#38BDF8" fill-opacity=".64"/>
-              <rect x="24" y="22" width="16" height="6" rx="3" fill="#FFFFFF" fill-opacity=".42"/>
-              <rect x="43" y="22" width="11" height="6" rx="3" fill="#99F6E4" fill-opacity=".52"/>
+          <svg class="hero-program-venn" viewBox="0 0 64 36" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="#8DA2BE" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M32 7.5V12"/>
+              <path d="M11 12H53"/>
+              <path d="M11 12V15M32 12V15M53 12V15"/>
+              <path d="M11 21.5V24M32 21.5V24M53 21.5V24"/>
+              <path d="M11 24H53"/>
+              <path d="M19 24V27M45 24V27"/>
             </g>
-            <g fill="none" stroke="rgba(255,255,255,.92)" stroke-width="1.05">
-              <rect x="6" y="4" width="48" height="6" rx="3"/>
-              <rect x="6" y="13" width="30" height="6" rx="3"/>
-              <rect x="39" y="13" width="15" height="6" rx="3"/>
-              <rect x="6" y="22" width="15" height="6" rx="3"/>
-              <rect x="24" y="22" width="16" height="6" rx="3"/>
-              <rect x="43" y="22" width="11" height="6" rx="3"/>
-            </g>
+            <rect x="21" y="1.5" width="22" height="6" rx="3" fill="#1D4ED8"/>
+            <rect x="2.5" y="15" width="17" height="6.5" rx="3.25" fill="#0284C7"/>
+            <rect x="23.5" y="15" width="17" height="6.5" rx="3.25" fill="#059669"/>
+            <rect x="44.5" y="15" width="17" height="6.5" rx="3.25" fill="#D97706"/>
+            <rect x="8" y="27" width="22" height="6.5" rx="3.25" fill="#DBEAFE" stroke="#0284C7" stroke-width="1.3"/>
+            <rect x="34" y="27" width="22" height="6.5" rx="3.25" fill="#D1FAE5" stroke="#059669" stroke-width="1.3"/>
           </svg>
-          <span class="hero-program-label">예산구조</span>
+          <span class="hero-program-text"><span class="hero-program-label">예산구조</span><span class="hero-program-arrow" aria-hidden="true">›</span></span>
         </button>
         <div class="hero-actions">
           <button type="button" class="hero-btn" id="openSummaryBtn">
@@ -5134,11 +5201,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.37"></script>
-<script src="static-api.js?v=1.4.37"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.37"></script>
-<script src="pdf-viewer.js?v=1.4.37"></script>
-<script src="memo-store.js?v=1.4.37"></script>
-<script src="lock.js?v=1.4.37"></script>
+<script src="crypto-core.js?v=1.4.38"></script>
+<script src="static-api.js?v=1.4.38"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.38"></script>
+<script src="pdf-viewer.js?v=1.4.38"></script>
+<script src="memo-store.js?v=1.4.38"></script>
+<script src="lock.js?v=1.4.38"></script>
 </body>
 </html>

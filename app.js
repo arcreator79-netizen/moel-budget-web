@@ -5266,8 +5266,9 @@
       + (VISUAL.PR_LEGEND_FLOWS || '');
     body.innerHTML = '<div class="pr-panel" id="structurePanel" role="tabpanel" aria-labelledby="prTabStructure"><div class="bs-wrap">' + bsInnerHtml() + '</div></div>'
       + '<div class="pr-panel" id="programPanel" role="tabpanel" aria-labelledby="prTabProgram" hidden><div class="pr-wrap">'
-      + '<div class="pr-bar"><button type="button" class="pr-chip" id="prAllChip" aria-pressed="true">↺ 전체 보기</button><span class="pr-sel" id="prSelTxt" aria-live="polite"></span><span class="pr-bar-hint">원을 누르면 프로그램별 집중 카드로 바뀝니다</span></div>'
-      + '<div class="pr-stage">' + vennSvgHtml() + '<div class="pr-legend" aria-hidden="true">' + legend + '</div></div>'
+      + '<div class="pr-bar"><button type="button" class="pr-chip" id="prAllChip" aria-pressed="true">↺ 전체 보기</button><span class="pr-sel" id="prSelTxt" aria-live="polite"></span></div>'
+      + '<div class="pr-stage">' + vennSvgHtml() + '<div class="pr-legend" aria-hidden="true">' + legend + '</div>'
+      + '<div class="pr-hint-badge" role="note"><span class="pr-hint-ico" aria-hidden="true"></span>원을 누르면 프로그램별 집중 카드로 바뀝니다</div></div>'
       + '<div id="vennDetail" class="pr-detail"><div class="pr-all" data-pr-all>' + prAllHtml() + '</div><div class="pr-focus" data-pr-focus hidden></div></div>'
       + '</div></div>'
       + '<div class="pr-panel" id="targetPanel" role="tabpanel" aria-labelledby="prTabTarget" hidden><div class="tg-wrap">' + tgInnerHtml() + '</div></div>';
