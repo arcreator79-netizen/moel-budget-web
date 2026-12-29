@@ -5599,12 +5599,6 @@
         </tr></thead>
         <tbody>${tbody}</tbody>
       </table></div>
-      <div class="yj-foot">
-        <p>* 인원·기간은 <b>'27 본예산(확정 기준)</b> 산식에서 뽑았습니다. 기간 <b>—</b> 2건(사회적기업 데이터정비 및 표준화 · 중소기업 청년 AI 코치)은 원문 확정 산식에 기간 표기가 없습니다.</p>
-        <p>* 장애맞춤형 안심일터 조성은 76명×5개월×2회 + 2명×11개월(인원 154명 · 기간 5·11개월)입니다.</p>
-        <p>* 배지: <b>감축</b> 채용인원 감소(${bCount('감축')}) · <b>조정</b> 단가·기간·운영비 조정(${bCount('조정')}) · <b>유지</b> 요구액 그대로(${bCount('유지')}) — 22개 사업 전체 기준.</p>
-        <p>* 각 사업 행을 누르면 <b>당초 요구내용</b>과 <b>'27 본예산(확정 기준)</b> 세부 내역이 펼쳐집니다(다시 누르면 접힘).</p>
-      </div>
     </div>`;
   }
   function rawCloseYouthJobs() { if (els.youthJobsBackdrop) els.youthJobsBackdrop.classList.remove('open'); }
