@@ -4906,6 +4906,24 @@
     const jo = Math.floor(n / 10000), rest = n % 10000;
     return jo + '조' + (rest ? ' ' + prNum(rest) + '억' : '');
   }
+  // v1.4.44: 조·억원 표기 통일 — 1조 이상 '37조 6,761억원' / 미만 '8,659억원'
+  function prJoWon(v, sign) {
+    if (v === null || v === undefined) return '';
+    const n = Math.round(Number(v));
+    const a = Math.abs(n), s = sign !== undefined ? sign : (n < 0 ? '△' : '');
+    const jo = Math.floor(a / 10000), rest = a % 10000;
+    if (jo > 0) return s + prNum(jo) + '조' + (rest ? ' ' + prNum(rest) + '억원' : '원');
+    return s + prNum(a) + '억원';
+  }
+  function prJoWonHtml(v, sign) {
+    if (v === null || v === undefined) return '—';
+    const n = Math.round(Number(v));
+    const a = Math.abs(n), s = sign !== undefined ? sign : (n < 0 ? '△' : '');
+    const jo = Math.floor(a / 10000), rest = a % 10000;
+    if (jo > 0) return s + prNum(jo) + '<i class="ju">조</i>' + (rest ? ' ' + prNum(rest) + '<i class="ju">억원</i>' : '<i class="ju">원</i>');
+    return s + prNum(a) + '<i class="ju">억원</i>';
+  }
+  function prSignCh(v) { const n = Number(v) || 0; return n > 0 ? '+' : (n < 0 ? '△' : ''); }
   function prSigned(v) {
     const n = Number(v) || 0;
     return n > 0 ? '+' + prNum(n) : (n < 0 ? '△' + prNum(Math.abs(n)) : '0');
@@ -4952,7 +4970,7 @@
     texts += '<text class="vn-amt" x="' + cx + '" y="' + yAmt.toFixed(1) + '" text-anchor="middle" dominant-baseline="central" style="font-size:' + fsA + 'px">' + escapeHtml(prJo(n.b27)) + '</text>';
     const pctTxt = prPct(n.pct, n.diff);
     const pctCls = prDir(n.pct, n.diff);
-    return '<g class="venn-node vn-d-' + n.domain + '" data-prog="' + n.id + '" data-ord="' + ord + '" role="button" tabindex="0" aria-pressed="false" aria-label="' + escapeHtml(n.name) + " · '27년 " + escapeHtml(prNum(n.b27)) + '억원 · ' + pctTxt + '" style="--c1:' + n.c1 + ';--c2:' + n.c2 + ';--vn-glow:' + n.c2 + '">'
+    return '<g class="venn-node vn-d-' + n.domain + '" data-prog="' + n.id + '" data-ord="' + ord + '" role="button" tabindex="0" aria-pressed="false" aria-label="' + escapeHtml(n.name) + " · '27년 " + escapeHtml(prJoWon(n.b27)) + ' · ' + pctTxt + '" style="--c1:' + n.c1 + ';--c2:' + n.c2 + ';--vn-glow:' + n.c2 + '">'
       + '<circle class="vn-halo" cx="' + cx + '" cy="' + cy + '" r="' + (r + 7) + '"/>'
       + '<circle class="vn-bubble" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="url(#vng-' + n.id + ')"/>'
       + '<circle class="vn-hit" cx="' + cx + '" cy="' + cy + '" r="' + (r + 4) + '"/>'
@@ -5011,11 +5029,11 @@
     return '<div class="ag-kpis pr-kpis">'
       + '<div class="ag-kpi ag-kpi-cur">'
       + '<div class="ag-kpi-label">\'27년 예산 프로그램별 합계 (8개 프로그램)</div>'
-      + '<div class="ag-kpi-nums"><span class="ag-kpi-item"><span class="ag-kpi-word">\'26</span><b class="ag-num">' + prNum(T.b26) + '</b><span class="ag-kpi-u">억원</span></span>'
+      + '<div class="ag-kpi-nums"><span class="ag-kpi-item"><span class="ag-kpi-word">\'26</span><b class="ag-num">' + prJoWonHtml(T.b26) + '</b></span>'
       + '<span class="ag-arrow" aria-hidden="true">→</span>'
-      + '<span class="ag-kpi-item"><span class="ag-kpi-word">\'27</span><b class="ag-num">' + prNum(T.b27) + '</b><span class="ag-kpi-u">억원</span></span>'
-      + '<span class="ag-kpi-diff up">+' + prNum(T.diff) + '억 (+' + T.pct + '%)</span></div>'
-      + '<div class="ag-kpi-sub">' + prJo(T.b26) + ' → ' + prJo(T.b27) + ' · 8개 프로그램 합계</div>'
+      + '<span class="ag-kpi-item"><span class="ag-kpi-word">\'27</span><b class="ag-num">' + prJoWonHtml(T.b27) + '</b></span>'
+      + '<span class="ag-kpi-diff ' + prDir(T.pct, T.diff) + '">' + prJoWonHtml(T.diff, prSignCh(T.diff)) + ' (' + prPct(T.pct, T.diff) + ')</span></div>'
+      + '<div class="ag-kpi-sub">8개 프로그램 합계</div>'
       + '</div>'
       + '<div class="ag-kpi">'
       + '<div class="ag-kpi-label">프로그램 구성 · 미래기금 이관</div>'
@@ -5085,21 +5103,21 @@
       const share = Math.round(PROGRAM_DATA.transferTotal / n.b27 * 1000) / 10;
       receivedHtml = '<div class="pr-fc-sec"><div class="pr-fc-sec-t">미래기금 유입 <span class="pr-fc-sec-sub2">(고용창출·직업능력개발 → 미래기금)</span></div><ul class="pr-fc-transfers">'
         + trs.map(t => '<li><span class="pr-dot" style="--c1:' + t.c1 + ';--c2:' + t.c2 + '"></span><span class="pr-tr-n">' + escapeHtml(t.tname) + '</span><b>' + prJo(t.transfer) + '</b></li>').join('')
-        + '<li class="pr-tr-sum"><span>미래기금 이관 합계</span><b>' + prJo(PROGRAM_DATA.transferTotal) + '</b><span class="pr-tr-share">\'27 ' + escapeHtml(n.tname) + ' ' + prNum(n.b27) + '억 중 ' + share.toFixed(1) + '%</span></li></ul></div>'
+        + '<li class="pr-tr-sum"><span>미래기금 이관 합계</span><b>' + prJo(PROGRAM_DATA.transferTotal) + '</b><span class="pr-tr-share">\'27 ' + escapeHtml(n.tname) + ' ' + prJo(n.b27) + ' 중 ' + share.toFixed(1) + '%</span></li></ul></div>'
         + '<div class="pr-fc-sec pr-fc-sec-res"><div class="pr-fc-sec-t">자원안보기금 유입 <span class="pr-fc-sec-sub2">(구 에특회계 진폐 3개 사업)</span></div><ul class="pr-fc-transfers pr-fc-transfers-res">'
         + RES_TRANSFER.items.map(it => '<li><span class="pr-dot"></span><span class="pr-tr-n">' + escapeHtml(it.n) + ' <span class="pr-fc-sec-sub2">' + escapeHtml(it.code) + '</span></span><b>' + escapeHtml(it.a) + '</b></li>').join('')
         + '<li class="pr-tr-sum"><span>진폐 3개 사업 합계</span><b>' + RES_TRANSFER.total + '억</b><span class="pr-tr-share">' + escapeHtml(RES_TRANSFER.note) + ' · 미래기금 이관과 별도</span></li></ul>'
-        + '<div class="pr-fc-note">※ 원문 「미래기금, 자원안보기금」 ' + prNum(n.b27) + '억에는 자체 신규 사업과 위 미래기금·자원안보기금 이관이 모두 포함됩니다.</div></div>';
+        + '<div class="pr-fc-note">※ 원문 「미래기금, 자원안보기금」 ' + prJo(n.b27) + '에는 자체 신규 사업과 위 미래기금·자원안보기금 이관이 모두 포함됩니다.</div></div>';
     }
     return '<div class="pr-fc" style="--c1:' + n.c1 + ';--c2:' + n.c2 + '">'
       + '<div class="pr-fc-top"><span class="pr-fc-domain"><span class="pr-dot"></span>' + escapeHtml(dom.name) + '</span><span class="pr-fc-rank">\'27 비중 ' + n.share.toFixed(1) + '% · 8개 중 ' + n.rank + '위</span></div>'
       + '<h3 class="pr-fc-title">' + escapeHtml(n.name) + '</h3>'
       + (n.origName && n.origName.replace(/\s+/g, ' ').trim() !== n.name ? '<div class="pr-fc-orig">원문 표기: ' + escapeHtml(n.origName) + '</div>' : '')
       + '<div class="pr-fc-kpis">'
-      + '<div class="pr-fc-kpi"><span class="lab">\'26년</span><span class="valrow"><b class="val">' + (n.b26 === null ? '—' : prNum(n.b26)) + '</b>' + (n.b26 === null ? '' : '<span class="u">억원</span>') + '</span><span class="conv">' + (n.b26 === null ? '' : prJo(n.b26)) + '</span></div>'
-      + '<div class="pr-fc-kpi pr-fc-cur"><span class="lab">\'27년</span><span class="valrow"><b class="val">' + prNum(n.b27) + '</b><span class="u">억원</span></span><span class="conv">' + prJo(n.b27) + '</span></div>'
-      + '<div class="pr-fc-kpi"><span class="lab">증감</span><span class="valrow"><b class="val pr-dir-' + dir + '">' + prSigned(n.diff) + '</b><span class="u">억원</span></span><span class="conv">' + escapeHtml(diffConv) + '</span></div>'
-      + '<div class="pr-fc-kpi"><span class="lab">비중</span><span class="valrow"><b class="val">' + n.share.toFixed(1) + '</b><span class="u">%</span></span><span class="conv">\'27 합계 ' + prNum(T.b27) + '억 중 · ' + n.rank + '위</span></div>'
+      + '<div class="pr-fc-kpi"><span class="lab">\'26년</span><span class="valrow"><b class="val">' + (n.b26 === null ? '—' : prJoWonHtml(n.b26)) + '</b></span></div>'
+      + '<div class="pr-fc-kpi pr-fc-cur"><span class="lab">\'27년</span><span class="valrow"><b class="val">' + prJoWonHtml(n.b27) + '</b></span></div>'
+      + '<div class="pr-fc-kpi"><span class="lab">증감</span><span class="valrow"><b class="val pr-dir-' + dir + '">' + prJoWonHtml(n.diff, prSignCh(n.diff)) + '</b></span><span class="conv">' + escapeHtml(diffConv) + '</span></div>'
+      + '<div class="pr-fc-kpi"><span class="lab">비중</span><span class="valrow"><b class="val">' + n.share.toFixed(1) + '</b><span class="u">%</span></span><span class="conv">\'27 합계 ' + prJo(T.b27) + ' 중 · ' + n.rank + '위</span></div>'
       + '</div>'
       + '<div class="pr-fc-share" aria-hidden="true"><span style="width:' + Math.max(n.share, 1.5).toFixed(1) + '%"></span></div>'
       + '<div class="pr-fc-sec"><div class="pr-fc-sec-t">주요사업 심의결과</div><ul class="pr-fc-majors">' + majors + '</ul></div>'
@@ -5212,9 +5230,9 @@
       + '<div class="pr-fc-top"><span class="pr-fc-domain"><span class="pr-dot"></span>' + escapeHtml(g.label.replace('❖ ', '')) + ' 블록</span><span class="pr-fc-rank">' + escapeHtml(g.label) + ' ' + inGroup.length + '개 중 ' + gRank + '번째</span></div>'
       + '<h3 class="pr-fc-title">' + escapeHtml(x.name) + '</h3>'
       + '<div class="pr-fc-kpis">'
-      + '<div class="pr-fc-kpi"><span class="lab">\'26년</span><span class="valrow"><b class="val">' + prNum(x.b26) + '</b><span class="u">억원</span></span><span class="conv">' + prJo(x.b26) + '</span></div>'
-      + '<div class="pr-fc-kpi pr-fc-cur"><span class="lab">\'27년</span><span class="valrow"><b class="val">' + prNum(x.b27) + '</b><span class="u">억원</span></span><span class="conv">' + prJo(x.b27) + '</span></div>'
-      + '<div class="pr-fc-kpi"><span class="lab">증감</span><span class="valrow"><b class="val pr-dir-' + dir + '">' + prSigned(x.diff) + '</b><span class="u">억원</span></span><span class="conv">' + prPct(x.pct, x.diff) + '</span></div>'
+      + '<div class="pr-fc-kpi"><span class="lab">\'26년</span><span class="valrow"><b class="val">' + prJoWonHtml(x.b26) + '</b></span></div>'
+      + '<div class="pr-fc-kpi pr-fc-cur"><span class="lab">\'27년</span><span class="valrow"><b class="val">' + prJoWonHtml(x.b27) + '</b></span></div>'
+      + '<div class="pr-fc-kpi"><span class="lab">증감</span><span class="valrow"><b class="val pr-dir-' + dir + '">' + prJoWonHtml(x.diff, prSignCh(x.diff)) + '</b></span><span class="conv">' + prPct(x.pct, x.diff) + '</span></div>'
       + '<div class="pr-fc-kpi"><span class="lab">\'27 규모</span><span class="valrow"><b class="val">' + sharePct.toFixed(1) + '</b><span class="u">%</span></span><span class="conv">' + (x.group === 'theme' ? '테마별' : '대상별') + ' 최대(' + escapeHtml(gTop.name) + ') 대비</span></div>'
       + '</div>'
       + '<div class="pr-fc-share" aria-hidden="true"><span style="width:' + Math.max(sharePct, 1.5).toFixed(1) + '%"></span></div>'
@@ -5298,7 +5316,11 @@
     if (pt) pt.hidden = name !== 'target';
     const title = overlay.querySelector('#programTitle'), sub = overlay.querySelector('.pr-sub');
     if (title) title.textContent = name === 'structure' ? "📊 '27년 고용노동부 예산구조" : (name === 'target' ? "👥 '27년 예산 정책대상·테마별 현황" : "📊 '27년 예산 프로그램별 현황");
-    if (sub) sub.textContent = name === 'structure' ? "단위: 억원 · '27년 국회확정 정본" : "단위: 억원";
+    if (sub) {
+      const subTxt = name === 'structure' ? "'27년 국회확정 정본" : '';
+      sub.textContent = subTxt;
+      if (subTxt) sub.removeAttribute('hidden'); else sub.setAttribute('hidden', '');
+    }
     const body = document.getElementById('programBody');
     if (body) body.scrollTop = 0;
   }

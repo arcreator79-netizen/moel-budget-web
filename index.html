@@ -3474,6 +3474,7 @@
   .ag-kpi-label, .tc-kpi-label { font-size: 12px; font-weight: 700; color: var(--ex-sub); line-height: 1.4; word-break: keep-all; }
   .ag-kpi-nums, .tc-kpi-nums { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; font-size: 12.5px; font-weight: 700; color: var(--ex-title); line-height: 1.3; }
   .ag-num, .tc-num { font-style: normal; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: var(--ex-accent); }
+  .ag-num .ju { font-style: normal; font-size: 12.5px; font-weight: 700; letter-spacing: 0; opacity: .92; }
   .ag-kpi-word, .ag-kpi-u, .tc-kpi-u { font-size: 12px; font-weight: 700; color: var(--ex-sub); }
   .ag-kpi-em { font-style: normal; font-size: 15px; font-weight: 800; color: var(--ex-accent); }
   .ag-kpi-diff { font-size: 12px; font-weight: 800; white-space: nowrap; }
@@ -3935,6 +3936,7 @@
   .pr-fc-kpi .val.pr-dir-up { color: var(--ex-pos); }
   .pr-fc-kpi .val.pr-dir-down { color: var(--ex-neg); }
   .pr-fc-kpi .u { font-size: 10.5px; font-weight: 700; color: var(--ex-sub); }
+  .pr-fc-kpi .val .ju { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0; opacity: .9; }
   .pr-fc-kpi .conv { font-size: 10.2px; font-weight: 600; color: var(--ex-sub); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
   .pr-fc-share { height: 8px; border-radius: 999px; background: var(--ex-soft); overflow: hidden; }
   .pr-fc-share span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
@@ -5290,7 +5292,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title pr-title" id="programTitle">📊 '27년 고용노동부 예산구조</h2>
-        <div class="sheet-sub pr-sub">단위: 억원 · '27년 국회확정 정본</div>
+        <div class="sheet-sub pr-sub">'27년 국회확정 정본</div>
       </div>
       <button type="button" class="icon-btn" id="closeProgramBtn" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
@@ -5390,11 +5392,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.43"></script>
-<script src="static-api.js?v=1.4.43"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.43"></script>
-<script src="pdf-viewer.js?v=1.4.43"></script>
-<script src="memo-store.js?v=1.4.43"></script>
-<script src="lock.js?v=1.4.43"></script>
+<script src="crypto-core.js?v=1.4.44"></script>
+<script src="static-api.js?v=1.4.44"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.44"></script>
+<script src="pdf-viewer.js?v=1.4.44"></script>
+<script src="memo-store.js?v=1.4.44"></script>
+<script src="lock.js?v=1.4.44"></script>
 </body>
 </html>
