@@ -5,11 +5,12 @@
   // v1.4.34: 예산구조·프로그램별·대상·테마별 요약 수치와 각주 데이터는 data/visual_extras.json.enc 로 분리 —
   // 로그인 후 lock.js 가 복호화한 window.BudgetVisual 에서 읽는다(로그인 전 app.js 평문에 수치 없음).
   const VISUAL = window.BudgetVisual || {};
-  // 편성 필터 칩은 전체·국회증감·신규·메모 4개만 둔다(증액·감액 칩은 제거).
+  // 편성 필터 칩은 전체·국회증감·신규·통합평가·메모 5개만 둔다(증액·감액 칩은 제거).
   // 이전 값·저장값에 inc/dec/gov_up/gov_down 등 알 수 없는 값이 남아 있어도 'all'로 폴백한다.
-  const FILTER_VALUES = ['all', 'congress', 'new', 'noted'];
+  const FILTER_VALUES = ['all', 'congress', 'new', 'eval', 'noted'];
   function normalizeFilter(v) { return FILTER_VALUES.indexOf(v) >= 0 ? v : 'all'; }
   let activeFilter = normalizeFilter('all');
+  let evalResult = 'all';   // '통합평가' 칩 안 결과 필터: all | 사업개선 | 감액 | 정상추진
   let activeAccount = 'all';
   let activeDept = 'all';
   let currentProject = null;   // lite row
@@ -27,6 +28,27 @@
   const SORT_OPTIONS_NEW = [
     ['field_asc', '분야순'], ['amount_desc', '금액 큰순'], ['code_asc', '코드순'],
   ];
+
+  // ---- '26년 통합 재정사업 성과평가 ('통합평가' 칩 · v1.4.45) ----
+  // 엑셀 93건(사업개선 60 · 감액 31 · 정상추진 2) 중 92건은 메인 목록 사업과 연결되고,
+  // 6332-304(타부처 이관) 1건은 목록에 없어 전용 행으로만 보여 준다.
+  const EVAL26 = ((window.BudgetFunds && window.BudgetFunds.EVAL26) || { title: '', total: 0, results: [], counts: {}, items: [] });
+  const EVAL26_BY_CODE = {};
+  (EVAL26.items || []).forEach(it => { if (it && it.code) EVAL26_BY_CODE[it.code] = it; });
+  function isEvalMode() { return normalizeFilter(activeFilter) === 'eval'; }
+  function evalInfoOf(p) { return (p && p.code) ? (EVAL26_BY_CODE[p.code] || null) : null; }
+  function evalToneCls(r) { return r === '감액' ? 'down' : (r === '사업개선' ? 'improve' : (r === '정상추진' ? 'ok' : 'flat')); }
+  function evalResultList() {
+    const cs = EVAL26.counts || {};
+    const rs = (EVAL26.results || []).filter(r => cs[r] !== undefined);
+    return rs.length ? rs : Object.keys(cs);
+  }
+  function evalScopeList() { return (stateData.projects || []).filter(p => evalInfoOf(p)); }
+  function evalPillsHtml(ev) {
+    if (!ev) return '';
+    return `<span class="pill pill-ev-${evalToneCls(ev.result)}">${escapeHtml(ev.result)}</span>`
+      + (ev.note ? `<span class="pill pill-evnote">${escapeHtml(ev.note)}</span>` : '');
+  }
 
   // ---- 뒤로가기 스택: 창이 열려 있으면 앱이 닫히기 전에 열린 창부터 닫는다 ----
   const overlayStack = [];
@@ -466,7 +488,7 @@
   function renderDeptChips() {
     // 신규 모드에서는 신규사업 카드의 회계·기금/실국 기준으로 선택지를 다시 센다.
     const nd = isNewMode() ? newProjectsData() : null;
-    const projects = nd ? (nd.items || []) : (stateData.projects || []);
+    const projects = nd ? (nd.items || []) : (isEvalMode() ? evalScopeList() : (stateData.projects || []));
     const accCounts = {};
     const accounts = [];
     projects.forEach(p => {
@@ -491,7 +513,7 @@
 
   function renderDeptOptions() {
     const nd = isNewMode() ? newProjectsData() : null;
-    const projects = nd ? (nd.items || []) : (stateData.projects || []);
+    const projects = nd ? (nd.items || []) : (isEvalMode() ? evalScopeList() : (stateData.projects || []));
     const scoped = activeAccount === 'all'
       ? projects
       : projects.filter(p => (p.account || '').trim() === activeAccount);
@@ -537,6 +559,7 @@
     if (els.overlaySearchInput) els.overlaySearchInput.value = '';
 
     activeFilter = 'all';
+    evalResult = 'all';
     els.filterChips.querySelectorAll('.chip').forEach(c => {
       c.setAttribute('aria-pressed', c.dataset.filter === 'all' ? 'true' : 'false');
     });
@@ -617,6 +640,11 @@
     const f = normalizeFilter(activeFilter);
     if (f === 'congress' && !((p.cx || []).length)) return false;
     if (f === 'noted' && !hasNote(p)) return false;
+    if (f === 'eval') {
+      const ev = evalInfoOf(p);
+      if (!ev) return false;
+      if (evalResult !== 'all' && ev.result !== evalResult) return false;
+    }
     if (activeAccount !== 'all' && p.account !== activeAccount) return false;
     if (activeDept !== 'all' && p.dept !== activeDept) return false;
     return true;
@@ -674,6 +702,8 @@
     const exclPill = p.is_internal ? `<span class="pill pill-excl">총지출 제외</span>` : '';
     const dupPill = p.dup ? `<span class="pill pill-dup">'26 총계 제외</span>` : '';
     const endedPill = p.is_ended_26 ? `<span class="pill pill-ended">'26년 종료</span>` : '';
+    // '통합평가' 칩에서만 행에 평가결과 배지(+비고)를 붙인다(v1.4.45).
+    const evPills = isEvalMode() ? evalPillsHtml(evalInfoOf(p)) : '';
     const execLabel = p.exec_label ? ("'" + p.exec_label) : "'26.7월";
     const execRef = (p.exec_rate !== null && p.exec_rate !== undefined)
       ? `<span class="row-exec"><span class="pill pill-exec">집행</span><span>${Number(p.exec_rate).toFixed(1)}%(${escapeHtml(execLabel)})</span></span>`
@@ -686,7 +716,7 @@
       const acctLabel = p.account ? accountMainLabel(p.account) : '';
       const acctBox = acctLabel ? `<span class="acct-box" title="${escapeHtml(p.account)}">${escapeHtml(acctLabel)}</span>` : '';
       const extraPills = [congPill, notePill, excelPill, exclPill, endedPill, dupPill].filter(Boolean).join('');
-      const topLine = (acctBox || extraPills) ? `<div class="row-meta-line row-meta-top">${acctBox}${extraPills}</div>` : '';
+      const topLine = (acctBox || evPills || extraPills) ? `<div class="row-meta-line row-meta-top">${acctBox}${evPills}${extraPills}</div>` : '';
       const execLine = execRef ? `<div class="row-meta-line row-meta-exec">${execRef}</div>` : '';
       return `
       <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}" data-account="${escapeHtml(p.account || '')}">
@@ -706,7 +736,7 @@
     `;
     }
     const acctHtml = (opts.showAccount !== false && p.account) ? `<span>· ${escapeHtml(p.account)}</span>` : '';
-    const badgeHtml = [execRef, congPill, notePill, excelPill, exclPill, endedPill, dupPill].filter(Boolean).join('');
+    const badgeHtml = [evPills, execRef, congPill, notePill, excelPill, exclPill, endedPill, dupPill].filter(Boolean).join('');
     return `
       <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}" data-account="${escapeHtml(p.account || '')}">
         <div class="row-main">
@@ -861,7 +891,7 @@
     els.projectList.innerHTML = matched.map(newCardHtml).join('');
     syncSearchLineStuck();
   }
-  // 신규 모드일 때만: 정렬 선택지(분야순·금액 큰순·코드순)와 상단 요약 바(신규사업 N건 · 합계)를 바꾼다.
+  // 상단 요약 바는 '신규' 모드일 때 신규사업 요약으로, '통합평가' 모드일 때 통합평가 현황 카드로 바꾼다.
   function syncFilterModeUi() {
     if (!els.sortSelect) return;
     const isNew = isNewMode();
@@ -877,10 +907,17 @@
       els.sortSelect.value = SORT_OPTIONS_MAIN.some(o => o[0] === mainSortValue) ? mainSortValue : 'budget_desc';
     }
     if (!els.filterSummary) return;
-    if (isNew && els.filterSummary.dataset.newMode !== '1') {
-      if (defaultSummaryHtml === null) defaultSummaryHtml = els.filterSummary.innerHTML;
-      els.filterSummary.dataset.newMode = '1';
-      els.filterSummary.classList.add('new-mode');
+    if (defaultSummaryHtml === null) defaultSummaryHtml = els.filterSummary.innerHTML;
+    const wantMode = isNew ? 'new' : (isEvalMode() ? 'eval' : '');
+    const curMode = els.filterSummary.dataset.summaryMode || '';
+    if (wantMode === curMode) {
+      if (wantMode === 'eval') renderEvalSummary();
+      return;
+    }
+    els.filterSummary.dataset.summaryMode = wantMode;
+    els.filterSummary.classList.toggle('new-mode', wantMode === 'new');
+    els.filterSummary.classList.toggle('eval-mode', wantMode === 'eval');
+    if (wantMode === 'new') {
       els.filterSummary.innerHTML = `
       <div class="fs-item">
         <div class="fs-label">신규사업</div>
@@ -892,14 +929,57 @@
       </div>
       <div class="fs-break" id="newSumBreak"></div>
       <div class="fs-break fs-note" id="newSumNote">${VISUAL.NEW_SUM_NOTE || ''}</div>`;
-    } else if (!isNew && els.filterSummary.dataset.newMode === '1') {
-      delete els.filterSummary.dataset.newMode;
-      els.filterSummary.classList.remove('new-mode');
+    } else if (wantMode === 'eval') {
+      els.filterSummary.innerHTML = '<div class="ev-sum" id="evalSummary"></div>';
+      renderEvalSummary();
+    } else {
       els.filterSummary.innerHTML = defaultSummaryHtml || '';
       els.sumB26 = document.getElementById('sumB26');
       els.sumB27 = document.getElementById('sumB27');
       els.sumDiff = document.getElementById('sumDiff');
     }
+  }
+
+  // '통합평가' 모드 상단 현황 카드 — 전체 건수와 결과별 건수 버튼(누르면 아래 목록이 그 결과만 표시).
+  function renderEvalSummary() {
+    const box = document.getElementById('evalSummary');
+    if (!box) return;
+    const counts = EVAL26.counts || {};
+    const total = Number(EVAL26.total) || (EVAL26.items || []).length;
+    const chip = r => {
+      const n = r === 'all' ? total : (Number(counts[r]) || 0);
+      return `<button type="button" class="ev-chip" data-ev-result="${escapeHtml(r)}" aria-pressed="${evalResult === r ? 'true' : 'false'}">${escapeHtml(r === 'all' ? '전체' : r)} <i>${n}</i></button>`;
+    };
+    box.innerHTML = `
+      <div class="ev-head">
+        <div class="ev-title">${escapeHtml(EVAL26.title || "'26년 통합 재정사업 성과평가 결과")}</div>
+        <div class="ev-total"><b>${total}</b>건</div>
+      </div>
+      <div class="ev-chips" role="group" aria-label="통합평가 결과 필터">${chip('all')}${evalResultList().map(chip).join('')}</div>`;
+  }
+
+  // 목록에 없는 타부처 이관 1건(6332-304) — 현황 건수(93건)와 행 수를 맞추기 위한 전용 행(상세 카드 없음).
+  function evalOutRowHtml(it) {
+    const acct = accountMainLabel(it.acct || '');
+    const amt = Number(it.b27);
+    const d = fmtDiff(Number(it.d27) || 0, it.pct);
+    return `
+      <div class="project-row ev-out" data-ev-out="${escapeHtml(it.code || '')}">
+        <div class="row-main">
+          <div class="row-title">${escapeHtml(it.name || '')}</div>
+          <div class="row-meta">
+            <div class="row-meta-line row-meta-top">
+              ${acct ? `<span class="acct-box" title="${escapeHtml(it.acct || '')}">${escapeHtml(acct)}</span>` : ''}
+              ${evalPillsHtml(it)}
+              <span class="pill pill-ev-out">타부처 이관</span>
+            </div>
+          </div>
+        </div>
+        <div class="row-right">
+          <div class="row-amount">${isNaN(amt) ? '-' : fmtM(amt)}</div>
+          <div class="row-diff ${d.cls}">${d.text}</div>
+        </div>
+      </div>`;
   }
 
   function renderList() {
@@ -1029,15 +1109,23 @@
       extraHtml += `</div>`;
     }
 
-    if (list.length === 0 && nonMatched.length === 0 && intMatched.length === 0 && endedMatched.length === 0) {
+    // '통합평가' 모드: 목록에 없는 타부처 이관 1건(6332-304)을 전용 행으로 붙여 현황 건수와 행 수를 맞춘다.
+    const evalOutHtml = isEvalMode()
+      ? (EVAL26.items || []).filter(it => it && it.out
+          && (evalResult === 'all' || it.result === evalResult)
+          && (!qNoSpace || (String(it.name || '') + ' ' + (it.code || '') + ' ' + (it.acct || '')).replace(/\s+/g, '').toLowerCase().includes(qNoSpace))
+        ).map(evalOutRowHtml).join('')
+      : '';
+
+    if (list.length === 0 && nonMatched.length === 0 && intMatched.length === 0 && endedMatched.length === 0 && !evalOutHtml) {
       els.projectList.innerHTML = `<div class="empty">조건에 맞는 예산 사업이 없어요.</div>`;
       return;
     }
 
     const mainPart = list.length
       ? list.map(p => projectRowHtml(p, { qNoSpace, showAccount: true, main: true })).join('')
-      : `<div class="empty">조건에 맞는 사업비 사업이 없어요.</div>`;
-    els.projectList.innerHTML = mainPart + extraHtml;
+      : (evalOutHtml ? '' : `<div class="empty">조건에 맞는 사업비 사업이 없어요.</div>`);
+    els.projectList.innerHTML = mainPart + evalOutHtml + extraHtml;
     syncSearchLineStuck();
   }
 
@@ -3151,12 +3239,23 @@
   els.filterChips.addEventListener('click', e => {
     const btn = e.target.closest('[data-filter]');
     if (!btn) return;
+    const prevFilter = normalizeFilter(activeFilter);
     activeFilter = normalizeFilter(btn.dataset.filter);
+    if (activeFilter !== 'eval' || prevFilter !== 'eval') evalResult = 'all';
     els.filterChips.querySelectorAll('.chip').forEach(c => {
       c.setAttribute('aria-pressed', c === btn ? 'true' : 'false');
     });
     syncFilterModeUi();
     renderDeptChips();
+    renderList();
+    updateResetButton();
+  });
+  // '통합평가' 현황 카드의 결과 버튼(전체·사업개선·감액·정상추진) → 아래 목록을 그 결과만 표시
+  if (els.filterSummary) els.filterSummary.addEventListener('click', e => {
+    const btn = e.target.closest('[data-ev-result]');
+    if (!btn || !isEvalMode()) return;
+    evalResult = btn.dataset.evResult || 'all';
+    renderEvalSummary();
     renderList();
     updateResetButton();
   });
@@ -3253,6 +3352,7 @@
     const f = normalizeFilter(activeFilter);
     if (f === 'congress') parts.push('국회증감');
     else if (f === 'new') parts.push('신규');
+    else if (f === 'eval') parts.push(evalResult === 'all' ? '통합평가' : '통합평가 ' + evalResult);
     else if (f === 'noted') parts.push('메모');
     return parts.length ? parts.join(' · ') + ' 범위' : '전체 범위';
   }
@@ -3601,6 +3701,7 @@
     '지역균형발전특별회계(지원계정)': '지특회계',
     '고등·평생교육지원특별회계': '고평회계',
     '석면피해구제기금': '석면기금',
+    '기후대응기금': '기후기금',
     '기타': '기타',
   };
   function accountMainLabel(acct) {
@@ -3616,6 +3717,7 @@
     if (a.indexOf('자원') === 0) return '자원기금';
     if (a.indexOf('근로복지') === 0) return '근복기금';
     if (a.indexOf('석면') === 0) return '석면기금';
+    if (a.indexOf('기후') === 0) return '기후기금';
     if (a.indexOf('일반회계') === 0) return '일반회계';
     if (a.indexOf('고등') === 0 || a.indexOf('평생교육') === 0) return '고평회계';
     if (a.indexOf('특별회계') >= 0) return '특별회계';
