@@ -352,6 +352,7 @@
     stateData.ended_26 = expand(payload.e, 'ended');
     stateData.extra_summary = payload.s || null;
     if (payload.s26 && typeof payload.s26 === 'object') stateData.supp26 = payload.s26;
+    if (payload.tr26 && typeof payload.tr26 === 'object') stateData.tr26 = payload.tr26;
     return true;
   }
 
@@ -1554,6 +1555,29 @@
   }
 
   function renderGov(gp, proj) {
+
+    // ===== v1.4.49: 이관 사업 도우미 =====
+    const trNorm = s => String(s == null ? '' : s).replace(/\s+/g, '');
+    function trOf(projCode, rowT) {
+      const t = (stateData.tr26 || {})[projCode]; if (!t) return null;
+      const k = trNorm(rowT);
+      if (t.items && t.items[k]) return t.items[k];
+      if (t.groups && t.groups[k]) return t.groups[k];
+      return null;
+    }
+    function trBoxHtml(tr) {
+      if (!tr || !Array.isArray(tr.lines) || !tr.lines.length) return '';
+      const lines = tr.lines.map(l => `<div class="gc-tr-line">${escapeHtml(String(l))}</div>`).join('');
+      const code = `<span class="gc-tr-code">(${escapeHtml(tr.srcCode)})</span>`;
+      return `<div class="gc-tr-box">
+        <div class="gc-tr-box-h"><span>이관 전 '26년 내역 · ${escapeHtml(tr.srcName)}${code}</span><span class="gc-tr-box-amt">${escapeHtml(tr.preText)}백만원</span></div>
+        ${lines}
+        <button type="button" class="gc-tr-src" data-tr-open="${escapeHtml(tr.srcCode)}">${escapeHtml(tr.srcName)}${code} 상세 보기 →</button>
+      </div>`;
+    }
+    function trChipHtml(tr) {
+      return `<button type="button" class="gc-tr-chip" data-tr-chip="1"><span class="gc-tr-ico" aria-hidden="true">↪</span>이관 전 ${escapeHtml(tr.preText)}</button>`;
+    }
     if (!gp) { els.sheetGov.innerHTML = "<div class=\"none-box\">'27년 주요내용이 없습니다.</div>"; return; }
     const rows = Array.isArray(gp.rows) ? gp.rows : [];
     if (rows.length === 0) {
@@ -1732,6 +1756,8 @@
         let badgeHtml = '';
         if (dd.text !== '-') badgeHtml = `<span class="gc-badge ${dd.cls}">${escapeHtml(dd.text)}</span>`;
         else if (isNew) badgeHtml = `<span class="gc-badge diff-new">신설</span>`;
+        const tr = trOf(proj && proj.code, r.t);
+        if (tr) badgeHtml = `<span class="gc-badge diff-tr">이관</span>`;
 
         const d27 = Array.isArray(r.d27) ? r.d27 : [];
         const d26 = Array.isArray(r.d26) ? r.d26 : [];
@@ -1763,6 +1789,7 @@
         const subs27 = [];
         const subs26 = [];
         subs.forEach(sr => {
+          const str = trOf(proj && proj.code, sr.t);
           const sd27 = Array.isArray(sr.d27) ? sr.d27 : [];
           const sd26 = Array.isArray(sr.d26) ? sr.d26 : [];
           const st27 = Array.isArray(sr.t27) ? sr.t27 : [];
@@ -1794,13 +1821,13 @@
           const sPill = gcExecPillHtml(sr.exec_nov);
           const sNovMeta = novAdjMeta(sr.exec_nov);
           subs27.push(`<div class="gc-sub${hasHead ? '' : ' gc-sub-cont'}" style="margin-left:${Math.max(0, (sr.lv - baseLv - 1)) * 10}px">
-            ${hasHead ? `<div class="gcs-top"><span class="gcs-namewrap"><span>${escapeHtml(sname)}</span>${sPill}</span>${samt ? `<span class="gcs-amt">${escapeHtml(samt)}</span>` : ''}</div>` : ''}
+            ${hasHead ? `<div class="gcs-top"><span class="gcs-namewrap"><span>${escapeHtml(sname)}</span>${sPill}${str && str.lines ? ' ' + trChipHtml(str) : ''}</span>${samt ? `<span class="gcs-amt">${escapeHtml(samt)}</span>` : ''}</div>` : ''}
             ${sNovMeta}
-            ${hasMeta ? `<div class="gc-meta">'26년 ${escapeHtml(sv26Txt)}${sd ? ` · <span class="${sd.cls}">${sd.text}</span>` : ''}</div>` : ''}
+            ${hasMeta ? `<div class="gc-meta">'26년 ${escapeHtml(sv26Txt)}${sd ? ` · <span class="${sd.cls}">${sd.text}</span>` : ''}</div>` : (str && str.lines && sv27Txt ? `<div class="gc-meta">'26년 ${escapeHtml(sv26Txt || '-')} → '27년 ${escapeHtml(sv27Txt)}</div>` : '')}
             ${sd27Html}
           </div>`);
           if (sd26.length || st26.length) {
-            subs26.push(`${sname ? `<div class="gc-sub-h26">${escapeHtml(sname)}</div>` : ''}${sd26Html}`);
+            subs26.push(`${sname ? `<div class="gc-sub-h26">${escapeHtml(sname)}</div>` : ''}${sd26Html}${str && str.lines ? trBoxHtml(str) : ''}`);
           }
         });
         // 카드 안의 모든 '27년 설명(카드 → 하위 행 순)이 끝난 뒤에 '26년 내역을 카드당 한 번만 연다.
@@ -1813,10 +1840,13 @@
         const det27Block = has27Det
           ? `<div class="gc-dets"><div class="gc-sec-label">'27년 내역</div>${detHtml(d27, 27)}${renderGovTables(t27)}${subs27.join('')}</div>`
           : subs27.join('');
+        const trBox = (tr && tr.lines) ? trBoxHtml(tr) : '';
         const det26Block = !has26Det ? ''
           : (has27Det
-            ? `<details class="gc-more"><summary>'26년 내역 보기</summary><div class="gc-dets">${d26Parts.join('')}</div></details>`
-            : `<div class="gc-dets"><div class="gc-sec-label">'26년 내역</div>${d26Parts.join('')}</div>`);
+            ? `<details class="gc-more"><summary>'26년 내역 보기</summary><div class="gc-dets">${d26Parts.join('')}${trBox}</div></details>`
+            : `<div class="gc-dets"><div class="gc-sec-label">'26년 내역</div>${d26Parts.join('')}${trBox}</div>`);
+        let meta26Html = `'26년 ${escapeHtml(r.v26 || '-')} → '27년 ${escapeHtml(r.v27 || '-')}`;
+        if (tr && tr.lines) meta26Html = `'26년 ${escapeHtml(r.v26 || '-')} ${trChipHtml(tr)} → '27년 ${escapeHtml(r.v27 || '-')}`;
         return `<details class="gov-card gc-card">
           <summary class="gc-head">
             <span class="gc-top">
@@ -1827,7 +1857,7 @@
               <span class="gc-amt-wrap">${amtHtml}</span>
               ${badgeHtml}
             </span>
-            <span class="gc-meta">'26년 ${escapeHtml(r.v26 || '-')} → '27년 ${escapeHtml(r.v27 || '-')}</span>
+            <span class="gc-meta">${meta26Html}</span>
             <span class="gc-barline">
               <span class="bar-track"><span class="bar-fill ${barCls}" style="width:${pct !== null ? pct.toFixed(1) : '0'}%"></span></span>
               ${pctHtml}
@@ -6585,6 +6615,31 @@
     document.addEventListener('focusout', holdAfter, true);
   }
 
+  // v1.4.49: 이관 칩 클릭 → 카드 펼치고 '26년 내역(이관 전 내역)으로 스크롤 / 원사업 상세 보기 → 원사업 상세로 전환
+  document.addEventListener('click', (e) => {
+    const chip = e.target.closest ? e.target.closest('[data-tr-chip]') : null;
+    if (chip) {
+      e.preventDefault(); e.stopPropagation();
+      const card = chip.closest('details.gov-card');
+      if (card) {
+        if (!card.open) card.open = true;
+        const more = card.querySelector('details.gc-more');
+        if (more) more.open = true;
+        const box = card.querySelector('.gc-tr-box');
+        setTimeout(() => { if (box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} } }, 80);
+        card.classList.add('tr-flash');
+        setTimeout(() => card.classList.remove('tr-flash'), 1100);
+      }
+      return;
+    }
+    const srcBtn = e.target.closest ? e.target.closest('[data-tr-open]') : null;
+    if (srcBtn) {
+      e.preventDefault(); e.stopPropagation();
+      const code = srcBtn.getAttribute('data-tr-open');
+      if (code && typeof openProject === 'function') openProject(code, '', '', { noHistory: true });
+      return;
+    }
+  });
   initSelectScrollGuard();
   initHistoryGuard();
   initCodeCounts();
