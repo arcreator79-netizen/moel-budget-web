@@ -1538,6 +1538,30 @@
     color: var(--quiet);
     line-height: 1.45;
   }
+  /* v1.4.39: '27년 주요내용 안 표(지역별 예산편성 현황 · 대위변제율/보증료 환급률 산출표) */
+  .gc-tbl { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; min-width: 0; max-width: 560px; }
+  .gc-tbl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+  .gc-tbl-title { font-size: 12px; font-weight: 700; color: var(--text); word-break: keep-all; }
+  .gc-tbl-unit { font-size: 10.5px; color: var(--quiet); margin-left: auto; white-space: nowrap; }
+  .gc-tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--row-line); border-radius: 8px; background: var(--card); }
+  table.gc-tbl-t { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 1.35; }
+  table.gc-tbl-t th, table.gc-tbl-t td { padding: 4px 7px; border-bottom: 1px solid var(--row-line); vertical-align: middle; }
+  table.gc-tbl-t th { background: var(--fill); font-size: 10.5px; font-weight: 700; color: var(--quiet); line-height: 1.25; white-space: normal; word-break: keep-all; }
+  table.gc-tbl-t td { color: var(--text); }
+  table.gc-tbl-t th.num, table.gc-tbl-t td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.gc-tbl-t td.num { white-space: nowrap; }
+  table.gc-tbl-t th.ctr, table.gc-tbl-t td.ctr { text-align: center; }
+  table.gc-tbl-t td.ctr { white-space: nowrap; }
+  table.gc-tbl-t td.gc-tbl-l { text-align: left; word-break: keep-all; }
+  table.gc-tbl-t tr:last-child td { border-bottom: 0; }
+  table.gc-tbl-t tr.gc-tbl-total td { font-weight: 700; background: var(--fill); }
+  table.gc-tbl-t tr.gc-tbl-total td.gc-tbl-l { text-align: center; }
+  .gc-tbl-note { font-size: 11px; color: var(--quiet); line-height: 1.4; word-break: keep-all; }
+  @media (max-width: 420px) {
+    table.gc-tbl-t { font-size: 11px; }
+    table.gc-tbl-t th, table.gc-tbl-t td { padding: 4px 5px; }
+    table.gc-tbl-t th { font-size: 10px; }
+  }
   .gc-sec-label {
     font-size: 11.5px;
     font-weight: 700;
@@ -2730,6 +2754,13 @@
   .cg-row-name { font-size: 13.5px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
   .cg-code { font-size: 11.5px; font-weight: 600; color: var(--quiet); margin-right: 4px; }
   .cg-row-note { font-size: 12px; color: var(--quiet); line-height: 1.45; margin-top: 2px; word-break: keep-all; }
+  .cg-row-note.cg-note-split { display: flex; flex-direction: column; gap: 2px; }
+  .cg-note-head { font-weight: 600; color: var(--text); word-break: keep-all; }
+  .cg-note-list { display: flex; flex-direction: column; gap: 1px; }
+  .cg-note-item { display: flex; align-items: flex-start; gap: 4px; word-break: keep-all; }
+  .cg-note-bul { flex: 0 0 auto; font-size: 10.5px; line-height: 1.65; color: var(--quiet); }
+  .cg-note-tx { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .cg-note-src { font-size: 11px; color: var(--faint); }
   .cg-row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .cg-tag {
     font-size: 11px;
@@ -4909,7 +4940,7 @@
   <div class="sheet">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="congressModalTitle">국회 심의 증감 내역</h2>
+        <h2 class="sheet-title" id="congressModalTitle">📈 국회 심의 증감 내역</h2>
         <div class="sheet-sub" id="congressModalSub">증액 26건 · 감액 6건</div>
       </div>
       <button type="button" class="icon-btn" id="closeCongressBtn" aria-label="닫기">
@@ -4926,7 +4957,7 @@
   <div class="sheet">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="transferModalTitle">전남광주통합특별시 이관 사업</h2>
+        <h2 class="sheet-title" id="transferModalTitle">🗺️ 전남광주통합특별시 이관 사업</h2>
         <div class="sheet-sub" id="transferModalSub"></div>
       </div>
       <button type="button" class="icon-btn" id="closeTransferBtn" aria-label="닫기">
@@ -4943,7 +4974,7 @@
   <div class="sheet">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="nationalJobsTitle">국민일자리 프로젝트 총괄표</h2>
+        <h2 class="sheet-title" id="nationalJobsTitle">💻 국민일자리 프로젝트 총괄표</h2>
         <div class="sheet-sub" id="nationalJobsSub"></div>
       </div>
       <button type="button" class="icon-btn" id="closeNationalJobsBtn" aria-label="닫기">
@@ -4960,7 +4991,7 @@
   <div class="sheet">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="futureFundTitle">미래대응기금 6개 사업</h2>
+        <h2 class="sheet-title" id="futureFundTitle">🚀 미래대응기금 6개 사업</h2>
         <div class="sheet-sub" id="futureFundSub"></div>
       </div>
       <button type="button" class="icon-btn" id="closeFutureFundBtn" aria-label="닫기">
@@ -4977,7 +5008,7 @@
   <div class="sheet">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="supp26Title">2026년 제1회 추가경정예산 총괄표</h2>
+        <h2 class="sheet-title" id="supp26Title">🧾 2026년 제1회 추가경정예산 총괄표</h2>
         <div class="sheet-sub" id="supp26Sub"></div>
       </div>
       <button type="button" class="icon-btn" id="closeSupp26Btn" aria-label="닫기">
@@ -4994,7 +5025,7 @@
   <div class="sheet sheet-kw">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title kw-title" id="kukchwiTitle">국민취업지원제도 · 청년 첫취업지원제도 지원인원 비교</h2>
+        <h2 class="sheet-title kw-title" id="kukchwiTitle">📊 국민취업지원제도 · 청년 첫취업지원제도 지원인원 비교</h2>
       </div>
       <button type="button" class="icon-btn" id="closeKukchwiBtn" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
@@ -5009,7 +5040,7 @@
   <div class="sheet sheet-fb">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title" id="fundBalanceTitle">기금별 재정수지 · 예수예탁 현황</h2>
+        <h2 class="sheet-title" id="fundBalanceTitle">🏦 기금별 재정수지 · 예수예탁 현황</h2>
         <div class="sheet-sub fb-sub" id="fundBalanceSub">'27 국회확정 기준 · 단위: 억원</div>
       </div>
       <button type="button" class="icon-btn" id="closeFundBalanceBtn" aria-label="닫기">
@@ -5055,7 +5086,7 @@
   <div class="sheet sheet-ln">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title ln-title" id="loanTitle">우리부 융자 사업 비교표</h2>
+        <h2 class="sheet-title ln-title" id="loanTitle">💳 우리부 융자 사업 비교표</h2>
         <div class="sheet-sub ln-sub">7개 사업(융자 6 · 이차보전 1) · '27년 예산(목표) · 백만원</div>
       </div>
       <button type="button" class="icon-btn" id="closeLoanBtn" aria-label="닫기">
@@ -5070,7 +5101,7 @@
   <div class="sheet sheet-yt">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title yt-title" id="yetaTitle">고용노동부 예비타당성 조사(면제) 요구 현황</h2>
+        <h2 class="sheet-title yt-title" id="yetaTitle">📑 고용노동부 예비타당성 조사(면제) 요구 현황</h2>
         <div class="sheet-sub yt-sub">2016~2026년 · 25건 · 단위: 억원</div>
       </div>
       <button type="button" class="icon-btn" id="closeYetaBtn" aria-label="닫기">
@@ -5085,7 +5116,7 @@
   <div class="sheet sheet-ag">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title ag-title" id="agendaTitle">'27년 국정과제 관련 예산</h2>
+        <h2 class="sheet-title ag-title" id="agendaTitle">🎯 '27년 국정과제 관련 예산</h2>
         <div class="sheet-sub ag-sub">8개 국정과제 · 99개 행 · 단위: 억원</div>
       </div>
       <button type="button" class="icon-btn" id="closeAgendaBtn" aria-label="닫기">
@@ -5100,7 +5131,7 @@
   <div class="sheet sheet-tc">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title tc-title" id="totalCostTitle">총사업비 관리대상 사업 리스트</h2>
+        <h2 class="sheet-title tc-title" id="totalCostTitle">🏗️ 총사업비 관리대상 사업 리스트</h2>
         <div class="sheet-sub tc-sub">15개 사업 · 단위: 백만원</div>
       </div>
       <button type="button" class="icon-btn" id="closeTotalCostBtn" aria-label="닫기">
@@ -5201,11 +5232,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.38"></script>
-<script src="static-api.js?v=1.4.38"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.38"></script>
-<script src="pdf-viewer.js?v=1.4.38"></script>
-<script src="memo-store.js?v=1.4.38"></script>
-<script src="lock.js?v=1.4.38"></script>
+<script src="crypto-core.js?v=1.4.39"></script>
+<script src="static-api.js?v=1.4.39"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.39"></script>
+<script src="pdf-viewer.js?v=1.4.39"></script>
+<script src="memo-store.js?v=1.4.39"></script>
+<script src="lock.js?v=1.4.39"></script>
 </body>
 </html>

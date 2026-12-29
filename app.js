@@ -1406,6 +1406,53 @@
     return `<span class="gc-exec-pill${adj ? ' gc-exec-adj' : ''}">${escapeHtml(txt)}</span>`;
   }
 
+  // v1.4.39: '27년 주요내용(gov_plan) 안의 표 — d26/d27 은 표 앞 설명 줄만 담고,
+  // 표는 행의 t26/t27 배열({title, unit, headers, align, rows, merges:[{c,r0,r1}], notes})로 그린다.
+  // (1056-314 지역별 예산편성 현황 · 3064-308 대위변제금/보증료환급 산출표)
+  function renderGovTable(tb) {
+    if (!tb || !Array.isArray(tb.rows) || !tb.rows.length) return '';
+    const headers = Array.isArray(tb.headers) ? tb.headers : [];
+    const align = Array.isArray(tb.align) ? tb.align : [];
+    let ncol = headers.length;
+    tb.rows.forEach(r => { if (Array.isArray(r) && r.length > ncol) ncol = r.length; });
+    const skip = {}, rsAt = {};
+    (Array.isArray(tb.merges) ? tb.merges : []).forEach(mg => {
+      const c = Number(mg.c), r0 = Number(mg.r0), r1 = Number(mg.r1);
+      if (!(c >= 0 && c < ncol && r0 >= 0 && r1 > r0 && r1 < tb.rows.length)) return;
+      rsAt[r0 + ':' + c] = r1 - r0 + 1;
+      for (let r = r0 + 1; r <= r1; r++) skip[r + ':' + c] = 1;
+    });
+    const clsOf = (ci, isHead) => {
+      const out = [];
+      if (isHead) out.push('gc-tbl-h');
+      if (align[ci] === 'r') out.push('num');
+      else if (align[ci] === 'c' || isHead) out.push('ctr');
+      else out.push('gc-tbl-l');
+      return out.join(' ');
+    };
+    const thead = headers.length
+      ? `<thead><tr>${headers.map((h, ci) => `<th class="${clsOf(ci, true)}">${escapeHtml(h)}</th>`).join('')}</tr></thead>`
+      : '';
+    const tbody = tb.rows.map((row, ri) => {
+      const cells = (Array.isArray(row) ? row : []).map((cell, ci) => {
+        if (skip[ri + ':' + ci]) return '';
+        const txt = String(cell == null ? '' : cell);
+        const total = (ri === tb.rows.length - 1 && /^(계|합계|소계)$/.test(txt.trim())) ? ' gc-tbl-total' : '';
+        const rs = rsAt[ri + ':' + ci] ? ` rowspan="${rsAt[ri + ':' + ci]}"` : '';
+        return `<td class="${clsOf(ci, false)}${total}"${rs}>${escapeHtml(txt)}</td>`;
+      }).join('');
+      return `<tr>${cells}</tr>`;
+    }).join('');
+    const title = tb.title ? `<span class="gc-tbl-title">${escapeHtml(tb.title)}</span>` : '';
+    const unit = tb.unit ? `<span class="gc-tbl-unit">(${escapeHtml(tb.unit)})</span>` : '';
+    const head = (title || unit) ? `<div class="gc-tbl-head">${title}${unit}</div>` : '';
+    const notes = (Array.isArray(tb.notes) ? tb.notes : []).map(n => `<div class="gc-tbl-note">${escapeHtml(String(n))}</div>`).join('');
+    return `<div class="gc-tbl">${head}<div class="gc-tbl-wrap"><table class="gc-tbl-t">${thead}<tbody>${tbody}</tbody></table></div>${notes}</div>`;
+  }
+  function renderGovTables(arr) {
+    return (Array.isArray(arr) ? arr : []).map(renderGovTable).join('');
+  }
+
   function renderGov(gp, proj) {
     if (!gp) { els.sheetGov.innerHTML = "<div class=\"none-box\">'27년 주요내용이 없습니다.</div>"; return; }
     const rows = Array.isArray(gp.rows) ? gp.rows : [];
@@ -1566,6 +1613,7 @@
       const subHasContent = sr => Boolean(
         String(sr.t || '').trim() || String(sr.v27 || '').trim() || String(sr.v26 || '').trim()
         || (Array.isArray(sr.d26) && sr.d26.length) || (Array.isArray(sr.d27) && sr.d27.length)
+        || (Array.isArray(sr.t26) && sr.t26.length) || (Array.isArray(sr.t27) && sr.t27.length)
       );
       const cardsHtml = items.map(it => {
         const r = it.row;
@@ -1587,8 +1635,10 @@
 
         const d27 = Array.isArray(r.d27) ? r.d27 : [];
         const d26 = Array.isArray(r.d26) ? r.d26 : [];
+        const t27 = Array.isArray(r.t27) ? r.t27 : [];
+        const t26 = Array.isArray(r.t26) ? r.t26 : [];
         const subs = (it.subs || []).filter(subHasContent);
-        const hasDetail = d27.length > 0 || d26.length > 0 || subs.length > 0 || Boolean(r.desc);
+        const hasDetail = d27.length > 0 || d26.length > 0 || t27.length > 0 || t26.length > 0 || subs.length > 0 || Boolean(r.desc);
 
         const nameHtml = escapeHtml(((r.m || '') + ' ' + (r.t || '')).trim());
         const amtHtml = `<span class="gc-amt">${escapeHtml(r.v27 || '-')}</span><span class="gc-unit">백만원</span>`;
@@ -1615,15 +1665,17 @@
         subs.forEach(sr => {
           const sd27 = Array.isArray(sr.d27) ? sr.d27 : [];
           const sd26 = Array.isArray(sr.d26) ? sr.d26 : [];
+          const st27 = Array.isArray(sr.t27) ? sr.t27 : [];
+          const st26 = Array.isArray(sr.t26) ? sr.t26 : [];
           const sv26Txt = amtOf(sr.v26);
           const sv27Txt = amtOf(sr.v27);
           const sname = ((sr.m || '') + ' ' + (sr.t || '')).trim();
-          const sd27Html = sd27.length ? detHtml(sd27, 27) : '';
-          const sd26Html = sd26.length ? detHtml(sd26, 26) : '';
+          const sd27Html = (sd27.length ? detHtml(sd27, 27) : '') + (st27.length ? renderGovTables(st27) : '');
+          const sd26Html = (sd26.length ? detHtml(sd26, 26) : '') + (st26.length ? renderGovTables(st26) : '');
           // '27년 금액도 '27년 내역도 없는 '26년 전용 행은 '27년 목록에서 빼고 '26년 내역 쪽에만 둔다.
           // ('27년 자리에 '26년 금액이 대신 찍히던 문제)
-          if (!sv27Txt && !sd27.length) {
-            if (sname || sd26.length) {
+          if (!sv27Txt && !sd27.length && !st27.length) {
+            if (sname || sd26.length || st26.length) {
               const h26 = sname
                 ? (sv26Txt
                   ? `<div class="gc-sub-h26 gcs-top"><span>${escapeHtml(sname)}</span><span class="gcs-amt">${escapeHtml(sv26Txt)}</span></div>`
@@ -1647,18 +1699,19 @@
             ${hasMeta ? `<div class="gc-meta">'26년 ${escapeHtml(sv26Txt)}${sd ? ` · <span class="${sd.cls}">${sd.text}</span>` : ''}</div>` : ''}
             ${sd27Html}
           </div>`);
-          if (sd26.length) {
+          if (sd26.length || st26.length) {
             subs26.push(`${sname ? `<div class="gc-sub-h26">${escapeHtml(sname)}</div>` : ''}${sd26Html}`);
           }
         });
         // 카드 안의 모든 '27년 설명(카드 → 하위 행 순)이 끝난 뒤에 '26년 내역을 카드당 한 번만 연다.
-        const has27Det = d27.length > 0 || subs.some(sr => Array.isArray(sr.d27) && sr.d27.length);
+        const has27Det = d27.length > 0 || t27.length > 0 || subs.some(sr => (Array.isArray(sr.d27) && sr.d27.length) || (Array.isArray(sr.t27) && sr.t27.length));
         const d26Parts = [];
         if (d26.length) d26Parts.push(detHtml(d26, 26));
+        if (t26.length) d26Parts.push(renderGovTables(t26));
         d26Parts.push(...subs26);
         const has26Det = d26Parts.length > 0;
         const det27Block = has27Det
-          ? `<div class="gc-dets"><div class="gc-sec-label">'27년 내역</div>${detHtml(d27, 27)}${subs27.join('')}</div>`
+          ? `<div class="gc-dets"><div class="gc-sec-label">'27년 내역</div>${detHtml(d27, 27)}${renderGovTables(t27)}${subs27.join('')}</div>`
           : subs27.join('');
         const det26Block = !has26Det ? ''
           : (has27Det
@@ -1688,13 +1741,17 @@
       // 하위 행 없이 합계 행에 세부설명만 있는 경우(예: 지역산업맞춤형일자리지원)
       const rd27 = Array.isArray(root.d27) ? root.d27 : [];
       const rd26 = Array.isArray(root.d26) ? root.d26 : [];
-      if (rd27.length || rd26.length) {
+      const rt27 = Array.isArray(root.t27) ? root.t27 : [];
+      const rt26 = Array.isArray(root.t26) ? root.t26 : [];
+      if (rd27.length || rd26.length || rt27.length || rt26.length) {
         const detHtml = makeDetHtml();
-        const b27 = rd27.length ? `<div class="gc-dets"><div class="gc-sec-label">'27년 내역</div>${detHtml(rd27, 27)}</div>` : '';
-        const b26 = rd26.length
-          ? (rd27.length
-            ? `<details class="gc-more"><summary>'26년 내역 보기</summary><div class="gc-dets">${detHtml(rd26, 26)}</div></details>`
-            : `<div class="gc-dets"><div class="gc-sec-label">'26년 내역</div>${detHtml(rd26, 26)}</div>`)
+        const has27R = rd27.length > 0 || rt27.length > 0;
+        const b27 = has27R ? `<div class="gc-dets"><div class="gc-sec-label">'27년 내역</div>${detHtml(rd27, 27)}${renderGovTables(rt27)}</div>` : '';
+        const b26Body = `${detHtml(rd26, 26)}${renderGovTables(rt26)}`;
+        const b26 = (rd26.length || rt26.length)
+          ? (has27R
+            ? `<details class="gc-more"><summary>'26년 내역 보기</summary><div class="gc-dets">${b26Body}</div></details>`
+            : `<div class="gc-dets"><div class="gc-sec-label">'26년 내역</div>${b26Body}</div>`)
           : '';
         html += `<div class="gov-cards"><div class="gov-card">${b27}${b26}</div></div>`;
       }
@@ -3735,6 +3792,42 @@
     if (e.target === congressModal.backdrop) closeCongress();
   });
 
+  // v1.4.39: 국회 심의 증감 하위 설명 줄 구분 — 괄호 밖 콜론(:) 앞은 머리말, 뒤(또는 콜론 없는 설명)의
+  // 괄호 밖 쉼표(,) 목록은 주요 내역 단위 • 줄로 나눈다. 금액 천 단위 쉼표('124,236')는 공백이 없어 자르지 않는다.
+  function congressNoteParts(note) {
+    const s = String(note == null ? '' : note).trim();
+    if (!s) return { head: '', items: [] };
+    const splitTop = (str, ch) => {
+      const out = []; let depth = 0, cur = '';
+      for (let i = 0; i < str.length; i++) {
+        const c = str[i];
+        if (c === '(' || c === '[') depth++;
+        else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
+        if (depth === 0 && c === ch && (ch !== ',' || /\s/.test(str[i + 1] || ' '))) {
+          out.push(cur.trim()); cur = '';
+        } else cur += c;
+      }
+      out.push(cur.trim());
+      return out.filter(x => x);
+    };
+    const colon = splitTop(s, ':');
+    const head = colon.length > 1 ? colon.shift() : '';
+    const rest = colon.join(' : ');
+    const items = splitTop(rest, ',').map(x => x.trim()).filter(x => x);
+    return { head, items };
+  }
+  function congressNoteHtml(it) {
+    if (!it || !it.note) return '';
+    const p = congressNoteParts(it.note);
+    const src = it.source ? `<div class="cg-note-src">${escapeHtml(it.source)}</div>` : '';
+    if (p.items.length <= 1 && !p.head) {
+      return `<div class="cg-row-note">${escapeHtml(it.note)}${it.source ? ` <span style="white-space:nowrap">(${escapeHtml(it.source)})</span>` : ''}</div>`;
+    }
+    const head = p.head ? `<div class="cg-note-head">${escapeHtml(p.head)}</div>` : '';
+    const items = p.items.map(x => `<div class="cg-note-item"><span class="cg-note-bul" aria-hidden="true">•</span><span class="cg-note-tx">${escapeHtml(x)}</span></div>`).join('');
+    return `<div class="cg-row-note cg-note-split">${head}<div class="cg-note-list">${items}</div>${src}</div>`;
+  }
+
   function congressRowHtml(it) {
     const v = Number(it.diff_eok) || 0;
     const cls = v > 0 ? 'up' : 'down';
@@ -3749,14 +3842,13 @@
       tags.push(`<span class="cg-tag ext">세부설명자료 목차 외 신설</span>`);
     }
     if (it.tag) tags.push(`<span class="cg-tag">${escapeHtml(it.tag)}</span>`);
-    const codeHtml = isMatched ? `<span class="cg-code">[${escapeHtml(it.code)}]</span>` : '';
-    const note = it.note ? `<div class="cg-row-note">${escapeHtml(it.note)}${it.source ? ` <span style="white-space:nowrap">(${escapeHtml(it.source)})</span>` : ''}</div>` : '';
+    const note = congressNoteHtml(it);
     const attr = isMatched
       ? `data-code="${escapeHtml(it.code)}" data-name="${escapeHtml(it.pname)}" data-pdf="${escapeHtml(it.pdf_file || '')}"`
       : '';
     return `<button type="button" class="cg-row${isMatched ? '' : ' static'}" ${attr}>
       <div class="cg-row-main">
-        <div class="cg-row-name">${codeHtml}${escapeHtml(pname)}</div>
+        <div class="cg-row-name">${escapeHtml(pname)}</div>
         ${note}
         <div class="cg-row-tags">${tags.join('')}</div>
       </div>
@@ -4081,7 +4173,7 @@
 
   function renderFutureFund() {
     const items = futureFundItems();
-    if (els.futureFundTitle) els.futureFundTitle.textContent = `미래대응기금 ${items.length}개 사업`;
+    if (els.futureFundTitle) els.futureFundTitle.textContent = `🚀 미래대응기금 ${items.length}개 사업`;
     if (!items.length) {
       if (els.futureFundSub) els.futureFundSub.textContent = '';
       els.futureFundBody.innerHTML = '<div class="none-box">미래대응기금 사업 자료가 없습니다.</div>';
