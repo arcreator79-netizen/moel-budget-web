@@ -59,6 +59,10 @@
     --row-bg: #f8fafd;
     --row-line: rgb(20 35 60 / .08);
     --row-bg-hover: #f1f5fb;
+    /* v1.4.48: 통합평가 '사업개선' 파란색 톤 */
+    --ev-improve: #1D4ED8;
+    --ev-improve-bg: rgb(29 78 216 / .11);
+    --ev-improve-line: rgb(29 78 216 / .34);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -103,6 +107,9 @@
       --row-bg: rgb(255 255 255 / .045);
       --row-line: rgb(255 255 255 / .09);
       --row-bg-hover: rgb(255 255 255 / .085);
+      --ev-improve: #93C5FD;
+      --ev-improve-bg: rgb(147 197 253 / .16);
+      --ev-improve-line: rgb(147 197 253 / .44);
     }
   }
   * { box-sizing: border-box; }
@@ -1893,9 +1900,9 @@
     background: var(--blue-bg); color: var(--blue);
   }
   .ext-meta { font-size: 11px; color: var(--quiet); }
-  /* v1.4.42: 통합 재정사업 성과평가 등급 색 — 감액·폐지·통합=빨강, 사업개선=주황, 정상추진=초록 (그 외 양호 등은 기존 파랑 유지) */
+  /* v1.4.42: 통합 재정사업 성과평가 등급 색 — 감액·폐지·통합=빨강, 정상추진=초록 (그 외 양호 등은 기존 파랑 유지) · v1.4.48: 사업개선=파랑 */
   .ext-grade.tone-down { background: var(--red-bg); color: var(--red); }
-  .ext-grade.tone-improve { background: var(--amber-bg); color: var(--amber); }
+  .ext-grade.tone-improve { background: var(--ev-improve-bg); color: var(--ev-improve); }
   .ext-grade.tone-ok { background: var(--green-bg); color: var(--green); }
   .ext-body { margin-top: 6px; min-width: 0; overflow-wrap: anywhere; }
   .ext-p { font-size: 12.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; margin: 0 0 5px; }
@@ -3194,6 +3201,7 @@
   .extra-ended-badge { background: var(--amber-bg); color: var(--amber); }
   /* ---- 신규사업 전용 카드('신규' 칩) ---- */
   .dot-new { background: var(--green); }
+  .dot-eval { background: var(--violet); }
   .filter-summary.new-mode { grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr); }
   /* ---- v1.4.45 통합평가('통합평가' 칩) — 상단 현황 카드 · 결과 칩 · 행 배지 ---- */
   .filter-summary.eval-mode { display: block; padding: 10px 12px; }
@@ -3205,22 +3213,23 @@
   .ev-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
   .ev-chip { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border: 1px solid var(--row-line); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
   .ev-chip i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--quiet); }
-  .ev-chip[data-ev-result="사업개선"] { color: var(--amber); }
+  .ev-chip[data-ev-result="사업개선"] { color: var(--ev-improve); }
   .ev-chip[data-ev-result="감액"] { color: var(--red); }
   .ev-chip[data-ev-result="정상추진"] { color: var(--green); }
   .ev-chip[aria-pressed="true"] { border-color: transparent; }
   .ev-chip[data-ev-result="all"][aria-pressed="true"] { background: var(--key); color: var(--on-key); }
   .ev-chip[data-ev-result="all"][aria-pressed="true"] i { color: var(--on-key); opacity: .8; }
-  .ev-chip[data-ev-result="사업개선"][aria-pressed="true"] { background: var(--amber-bg); border-color: var(--amber); }
+  .ev-chip[data-ev-result="사업개선"][aria-pressed="true"] { background: var(--ev-improve-bg); border-color: var(--ev-improve); }
+  .ev-chip[data-ev-result="사업개선"][aria-pressed="true"] i { color: var(--ev-improve); }
   .ev-chip[data-ev-result="감액"][aria-pressed="true"] { background: var(--red-bg); border-color: var(--red); }
   .ev-chip[data-ev-result="정상추진"][aria-pressed="true"] { background: var(--green-bg); border-color: var(--green); }
   .pill-ev-down { background: var(--red-bg); color: var(--red); }
-  .pill-ev-improve { background: var(--amber-bg); color: var(--amber); }
+  .pill-ev-improve { background: var(--ev-improve-bg); color: var(--ev-improve); }
   .pill-ev-ok { background: var(--green-bg); color: var(--green); }
   .pill-evnote { background: var(--fill); color: var(--quiet); }
   .pill-ev-out { background: var(--fill); color: var(--quiet); }
   .row-meta-top .pill-ev-down { border: 1px solid var(--cc-down-line); }
-  .row-meta-top .pill-ev-improve { border: 1px solid var(--cc-mix-line); }
+  .row-meta-top .pill-ev-improve { border: 1px solid var(--ev-improve-line); }
   .row-meta-top .pill-ev-ok { border: 1px solid var(--cc-up-line); }
   .row-meta-top .pill-evnote, .row-meta-top .pill-ev-out { border: 1px solid rgb(15 23 42 / .10); }
   @media (prefers-color-scheme: dark) {
@@ -4961,7 +4970,7 @@
       <button type="button" class="chip" data-filter="all" aria-pressed="true">전체</button>
       <button type="button" class="chip" data-filter="congress" aria-pressed="false"><span class="dot dot-cong"></span>국회증감</button>
       <button type="button" class="chip" data-filter="new" aria-pressed="false"><span class="dot dot-new"></span>신규</button>
-      <button type="button" class="chip" data-filter="eval" aria-pressed="false">통합평가</button>
+      <button type="button" class="chip" data-filter="eval" aria-pressed="false"><span class="dot dot-eval"></span>통합평가</button>
       <button type="button" class="chip" data-filter="noted" aria-pressed="false">메모</button>
     </div>
 
@@ -5456,11 +5465,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.47"></script>
-<script src="static-api.js?v=1.4.47"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.47"></script>
-<script src="pdf-viewer.js?v=1.4.47"></script>
-<script src="memo-store.js?v=1.4.47"></script>
-<script src="lock.js?v=1.4.47"></script>
+<script src="crypto-core.js?v=1.4.48"></script>
+<script src="static-api.js?v=1.4.48"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.48"></script>
+<script src="pdf-viewer.js?v=1.4.48"></script>
+<script src="memo-store.js?v=1.4.48"></script>
+<script src="lock.js?v=1.4.48"></script>
 </body>
 </html>
