@@ -3434,24 +3434,35 @@
     scrollbar-width: thin;
     scrollbar-color: var(--ex-accent) var(--ex-soft);
   }
-  .yt-table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; }
+  /* v1.4.50: 예타 현황 표 — 신청연도·신청구분(결과)·사업명 3열 왼쪽 고정, 사업명 2~3줄 줄바꿈 */
+  .yt-tablewrap { --yt-w-year: 56px; --yt-w-gub: 90px; }
+  .yt-table { width: 100%; min-width: 650px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .yt-table col.yt-col-year { width: 56px; }
+  .yt-table col.yt-col-gub { width: 90px; }
+  .yt-table col.yt-col-name { width: 210px; }
+  .yt-table col.yt-col-cost { width: 70px; }
+  .yt-table col.yt-col-reason { width: 134px; }
+  .yt-table col.yt-col-val { width: 90px; }
   .yt-table th, .yt-table td { padding: 8px 6px; font-size: 12px; line-height: 1.4; text-align: left; vertical-align: middle; border-top: 1px solid var(--ex-line); color: var(--ex-title); word-break: keep-all; overflow-wrap: anywhere; }
   .yt-table thead th { background: var(--ex-head-solid); color: var(--ex-head-text); font-weight: 700; font-size: 12px; text-align: center; border-top: 0; vertical-align: middle; padding: 9px 6px; line-height: 1.3; }
-  .yt-table thead th:nth-child(1) { width: 56px; }
-  .yt-table thead th:nth-child(2) { width: 78px; }
-  .yt-table thead th:nth-child(4) { width: 66px; }
-  .yt-table thead th:nth-child(5) { width: 66px; }
-  .yt-table thead th:nth-child(6) { width: 128px; }
-  .yt-table thead th:nth-child(7) { width: 84px; }
   .yt-table tbody tr:first-child th, .yt-table tbody tr:first-child td { border-top: 0; }
-  .yt-table .yt-t-year { text-align: center; font-weight: 800; color: var(--ex-head-text); background: var(--ex-row-solid); white-space: nowrap; width: 56px; min-width: 56px; }
+  .yt-table .yt-t-year { text-align: center; font-weight: 800; color: var(--ex-head-text); background: var(--ex-row-solid); white-space: nowrap; }
   .yt-table thead th.yt-t-year { background: var(--ex-head-solid); }
-  .yt-table tbody th.yt-t-year { position: sticky; left: 0; z-index: 2; box-shadow: 4px 0 6px -4px rgb(15 23 42 / .22), inset -1px 0 0 var(--ex-line); }
-  .yt-table thead th.yt-t-year { position: sticky; left: 0; z-index: 3; box-shadow: 4px 0 6px -4px rgb(15 23 42 / .22), inset -1px 0 0 var(--ex-line); }
-  .yt-table .yt-t-gubun, .yt-table .yt-t-cost, .yt-table .yt-t-res, .yt-table .yt-t-val { text-align: center; white-space: nowrap; }
-  .yt-table td.yt-t-name { font-weight: 600; }
+  .yt-table tbody th.yt-t-year { position: sticky; left: 0; z-index: 2; box-shadow: inset -1px 0 0 var(--ex-line); }
+  .yt-table thead th.yt-t-year { position: sticky; left: 0; z-index: 5; box-shadow: inset -1px 0 0 var(--ex-line); }
+  .yt-table tbody td.yt-t-gubun { position: sticky; left: var(--yt-w-year, 56px); z-index: 2; background: var(--ex-solid); text-align: center; white-space: normal; padding-left: 3px; padding-right: 3px; box-shadow: inset -1px 0 0 var(--ex-line); }
+  .yt-table thead th.yt-h-gubun { position: sticky; left: var(--yt-w-year, 56px); z-index: 5; box-shadow: inset -1px 0 0 var(--ex-line); }
+  .yt-table .yt-t-resline { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; white-space: nowrap; }
+  .yt-table .yt-t-resline.yt-res-pass { color: var(--ex-pass); }
+  .yt-table .yt-t-resline.yt-res-miss { color: var(--ex-miss); }
+  .yt-table .yt-t-resline.yt-res-ex { color: var(--ex-ex); }
+  .yt-table .yt-t-resline.yt-res-none { color: var(--ex-sub); }
+  .yt-table tbody td.yt-t-name { position: sticky; left: calc(var(--yt-w-year, 56px) + var(--yt-w-gub, 90px)); z-index: 2; background: var(--ex-solid); font-weight: 600; box-shadow: 4px 0 6px -4px rgb(15 23 42 / .22), inset -1px 0 0 var(--ex-line); }
+  .yt-table thead th.yt-h-name { position: sticky; left: calc(var(--yt-w-year, 56px) + var(--yt-w-gub, 90px)); z-index: 5; text-align: left; padding-left: 9px; box-shadow: 4px 0 6px -4px rgb(15 23 42 / .22), inset -1px 0 0 var(--ex-line); }
+  .yt-table .yt-t-cost, .yt-table .yt-t-val { text-align: center; white-space: nowrap; }
   .yt-table td.yt-t-reason { font-size: 11.5px; color: var(--ex-sub); }
-  .yt-table td.yt-t-none { text-align: center; color: var(--ex-sub); font-weight: 600; background: var(--ex-soft); }
+  .yt-table td.yt-t-none { text-align: center; color: var(--ex-sub); font-weight: 600; background: var(--ex-row-solid); }
+  .yt-table tr.yt-row-none td.yt-t-gubun { background: var(--ex-row-solid); }
   /* ---- 와이드 표 가로 스크롤 안내·끝단 페이드 (v1.4.18) ---- */
   .ln-tablebox, .yt-tablebox { display: none; position: relative; min-width: 0; }
   .xt-hint {
@@ -3483,11 +3494,13 @@
   }
   @media (max-width: 740px) {
     #loanOverlay .sheet-ln .sheet-head, #yetaOverlay .sheet-yt .sheet-head { padding: 16px 16px 6px; }
-    .ln-title, .yt-title { font-size: 17px; }
+    .ln-title { font-size: 17px; }
+    .yt-title { font-size: 16px; letter-spacing: -0.02em; }
     .ln-body, .yt-body { padding-left: 16px; padding-right: 16px; }
     .yt-kpis { grid-template-columns: minmax(0, 1fr); }
     .yt-sec-title { font-size: 14.5px; }
   }
+  @media (max-width: 380px) { .yt-title { font-size: 15px; } }
   .filter-summary .fs-break.fs-note { color: var(--quiet); font-weight: 600; }
 
   /* ---- 추가참고: '27년 국정과제 관련 예산 / 총사업비 관리대상 사업 리스트 (v1.4.19) ---- */
@@ -3584,7 +3597,11 @@
   .ln-table tbody th.ln-rowh { position: sticky; left: 0; z-index: 2; }
   .yt-table thead th { position: sticky; top: 0; z-index: 3; }
   .yt-table thead th.yt-t-year { top: 0; left: 0; z-index: 5; }
+  .yt-table thead th.yt-h-gubun { top: 0; left: var(--yt-w-year, 56px); z-index: 5; }
+  .yt-table thead th.yt-h-name { top: 0; left: calc(var(--yt-w-year, 56px) + var(--yt-w-gub, 90px)); z-index: 5; }
   .yt-table tbody th.yt-t-year { position: sticky; left: 0; z-index: 2; }
+  .yt-table tbody td.yt-t-gubun { position: sticky; left: var(--yt-w-year, 56px); z-index: 2; }
+  .yt-table tbody td.yt-t-name { position: sticky; left: calc(var(--yt-w-year, 56px) + var(--yt-w-gub, 90px)); z-index: 2; }
   .ag-table thead th { position: sticky; top: 0; z-index: 3; }
   .ag-table thead th.ag-h-name { top: 0; left: 0; z-index: 5; }
   .ag-table tbody td.ag-t-name { position: sticky; left: 0; z-index: 2; background: var(--ex-solid); box-shadow: 4px 0 6px -4px rgb(15 23 42 / .22), inset -1px 0 0 var(--ex-line); }
@@ -3689,8 +3706,23 @@
     .ln-table tbody th.ln-rowh { padding-left: 7px; font-size: 11.5px; }
     .ln-table th, .ln-table td { padding: 8px 6px; font-size: 12px; }
     .ln-table thead th { font-size: 12px; padding: 8px 5px; }
-    /* 예타 현황: 연도 56 + 나머지 764 = 820 */
-    .yt-table { min-width: 820px; }
+    /* 예타 현황: 연도 46 + 신청구분 78 + 사업명 144 + 총사업비 56 + 사유 88 + 결과값 88 = 500 */
+    .yt-tablewrap { --yt-w-year: 46px; --yt-w-gub: 78px; }
+    .yt-table { min-width: 500px; }
+    .yt-table col.yt-col-year { width: 46px; }
+    .yt-table col.yt-col-gub { width: 78px; }
+    .yt-table col.yt-col-name { width: 144px; }
+    .yt-table col.yt-col-cost { width: 56px; }
+    .yt-table col.yt-col-reason { width: 88px; }
+    .yt-table col.yt-col-val { width: 88px; }
+    .yt-table th, .yt-table td { padding: 7px 4px; font-size: 11.5px; }
+    .yt-table thead th { font-size: 11px; padding: 8px 2px; }
+    .yt-table thead th.yt-h-name { padding-left: 6px; }
+    .yt-table tbody td.yt-t-name { font-size: 11px; line-height: 1.35; letter-spacing: -0.01em; padding-left: 5px; padding-right: 4px; }
+    .yt-table tbody td.yt-t-gubun { padding-left: 2px; padding-right: 2px; }
+    .yt-table .yt-badge { font-size: 10px; padding: 2px 5px; }
+    .yt-table .yt-t-resline { font-size: 10px; }
+    .yt-table td.yt-t-reason { font-size: 10.5px; }
     /* 국정과제: 세부사업명 142 + '26 80 + '27 90 + 증감 64 + 주요내용 250 = 626 */
     .ag-table { min-width: 626px; }
     .ag-table col.ag-c-name { width: 142px; }
@@ -3721,6 +3753,17 @@
     .tc-table .tc-rowtag { display: block; width: fit-content; margin: 2px 0 0 0; }
     .ln-tablewrap, .yt-tablewrap { max-height: calc(94vh - 300px); }
     .ag-tablewrap, .tc-tablewrap { max-height: calc(94vh - 380px); }
+  }
+  @media (max-width: 380px) {
+    /* 예타 현황(좁은 폰): 연도 42 + 신청구분 72 + 사업명 132 + 총사업비 52 + 사유 84 + 결과값 84 = 466 */
+    .yt-tablewrap { --yt-w-year: 42px; --yt-w-gub: 72px; }
+    .yt-table { min-width: 466px; }
+    .yt-table col.yt-col-year { width: 42px; }
+    .yt-table col.yt-col-gub { width: 72px; }
+    .yt-table col.yt-col-name { width: 132px; }
+    .yt-table col.yt-col-cost { width: 52px; }
+    .yt-table col.yt-col-reason { width: 84px; }
+    .yt-table col.yt-col-val { width: 84px; }
   }
 
   /* ---- v1.4.20: ① 프로그램별 인터랙티브 벤다이어그램 ② 출연·보조·민간위탁 비교 ③ 추가참고 2열 그룹 ④ 국정과제 모바일 열 폭 ---- */
@@ -5366,7 +5409,7 @@
   <div class="sheet sheet-yt">
     <div class="sheet-head">
       <div>
-        <h2 class="sheet-title yt-title" id="yetaTitle">📑 고용노동부 예비타당성 조사(면제) 요구 현황</h2>
+        <h2 class="sheet-title yt-title" id="yetaTitle">📑 노동부 예비타당성 조사(면제) 요구 현황</h2>
         <div class="sheet-sub yt-sub">2016~2026년 · 25건 · 단위: 억원</div>
       </div>
       <button type="button" class="icon-btn" id="closeYetaBtn" aria-label="닫기">
@@ -5512,11 +5555,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.49"></script>
-<script src="static-api.js?v=1.4.49"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.49"></script>
-<script src="pdf-viewer.js?v=1.4.49"></script>
-<script src="memo-store.js?v=1.4.49"></script>
-<script src="lock.js?v=1.4.49"></script>
+<script src="crypto-core.js?v=1.4.50"></script>
+<script src="static-api.js?v=1.4.50"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.50"></script>
+<script src="pdf-viewer.js?v=1.4.50"></script>
+<script src="memo-store.js?v=1.4.50"></script>
+<script src="lock.js?v=1.4.50"></script>
 </body>
 </html>
