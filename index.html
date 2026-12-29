@@ -4449,6 +4449,30 @@
   }
   .hero-logout-btn .glyph { width: 10px; height: 10px; flex-shrink: 0; }
   .hero-logout-btn:active { background: rgba(255,255,255,0.20); }
+  /* v1.4.47: 메인 파란 박스(히어로) 바로 밑 수동 업데이트(새로고침) 버튼 */
+  .manual-update-btn {
+    appearance: none; -webkit-appearance: none;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; min-height: 44px; margin: -4px 0 0; padding: 0 12px;
+    font: inherit; font-size: 13px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25;
+    color: #1c699e; background: var(--card, #FFFFFF);
+    border: 1px solid rgb(28 105 158 / .28); border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(16 24 40 / .04);
+    cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+  }
+  .manual-update-btn:active { background: rgb(28 105 158 / .09); transform: scale(.995); }
+  .manual-update-btn:focus-visible { outline: 2px solid #1c699e; outline-offset: 2px; }
+  .manual-update-btn:disabled { opacity: .65; cursor: default; }
+  .manual-update-btn .mu-emoji { font-size: 14px; line-height: 1; flex-shrink: 0; display: inline-block; }
+  .manual-update-btn .mu-sub { font-size: 12px; font-weight: 600; color: var(--quiet, #6B7078); }
+  .manual-update-btn.is-busy .mu-emoji { animation: mu-spin .9s linear infinite; }
+  @keyframes mu-spin { to { transform: rotate(360deg); } }
+  @media (prefers-color-scheme: dark) {
+    .manual-update-btn { color: #84ADFF; background: var(--card, #1B1D22); border-color: rgb(132 173 255 / .30); box-shadow: none; }
+    .manual-update-btn:active { background: rgb(132 173 255 / .14); }
+    .manual-update-btn:focus-visible { outline-color: #84ADFF; }
+  }
   .detail-pages { gap: 9px; }
   /* PDF 뷰어: 좌우 여백 0 — 쪽이 시트 가로폭을 꽉 채운다(상세 · 요약 공통) */
   .detail-pages.pdf-pages { align-items: flex-start; margin-top: 0; padding: 0; gap: 9px; }
@@ -4889,6 +4913,12 @@
       <div class="hero-copyright" id="heroCopyright">© 2027년 고용노동부 예산팀(무단복제·재배포 금지)</div>
     </div>
   </section>
+
+  <button type="button" class="manual-update-btn" id="manualUpdateBtn" aria-label="최신 버전 업데이트 (누르면 새로고침)">
+    <span class="mu-emoji" aria-hidden="true">🔄</span>
+    <span class="mu-text">최신 버전 업데이트</span>
+    <span class="mu-sub">(누르면 새로고침)</span>
+  </button>
 
   <section class="card">
     <div class="search-line" id="searchLine">
@@ -5426,11 +5456,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.46"></script>
-<script src="static-api.js?v=1.4.46"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.46"></script>
-<script src="pdf-viewer.js?v=1.4.46"></script>
-<script src="memo-store.js?v=1.4.46"></script>
-<script src="lock.js?v=1.4.46"></script>
+<script src="crypto-core.js?v=1.4.47"></script>
+<script src="static-api.js?v=1.4.47"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.47"></script>
+<script src="pdf-viewer.js?v=1.4.47"></script>
+<script src="memo-store.js?v=1.4.47"></script>
+<script src="lock.js?v=1.4.47"></script>
 </body>
 </html>

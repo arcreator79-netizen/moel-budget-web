@@ -23,6 +23,10 @@
  *           reloading 플래그로 중복 리로드를 막고, 20초 안 3회를 넘는 자동 리로드는 무한 리로드 방지로 중단한다.
  * - 서비스워커 controllerchange(v1.4.46): 최초 설치(기존 controller 없음)는 hadController 로 구분해 무시하고,
  *           실제 업데이트 교체일 때만 서버 app_version 을 확인해 아직 구버전 페이지면 위와 같은 안전 리로드를 탄다.
+ * - 수동 업데이트 버튼(v1.4.47): 메인 히어로 카드(.hero) 바로 밑 #manualUpdateBtn 을 누르면
+ *           localStorage moel_manual_update_done_1447='1' 을 먼저 저장(일회성 — 다시 보이지 않게), .enc·moel-budget-shell-* 캐시를 정리하고,
+ *           서비스워커 reg.update() 를 시도(최대 1.5초 대기)한 뒤 토스트("최신 버전을 불러오고 있어요...")와 함께 location.reload().
+ *           이미 완료 플래그가 있으면 마운트 직후 버튼을 DOM 에서 제거해 다시 보이지 않는다.
  */
 (function () {
   'use strict';
@@ -45,6 +49,11 @@
   var UPDATE_LOOP_WINDOW_MS = 20000;      // 무한 리로드 방지: 이 시간 안에
   var UPDATE_LOOP_MAX = 3;                //   자동 리로드가 3회를 넘으면 중단
   var UPDATE_BANNER_TEXT = '이 화면을 닫으면 자동 반영';
+  // ---- 수동 업데이트 버튼 (v1.4.47) ----
+  var LS_MANUAL_DONE = 'moel_manual_update_done_1447';
+  var MANUAL_TOAST_TEXT = '최신 버전을 불러오고 있어요...';
+  var MANUAL_TOAST_MS = 800;               // 토스트를 보여 주고 리로드하기까지
+  var MANUAL_SW_UPDATE_TIMEOUT_MS = 1500;  // reg.update() 최대 대기
   var cachedVersion = null;
   var loadedAppVersion = null;            // 부팅 때 version.json 으로 받은 app_version (= 지금 페이지가 기준하는 버전)
   var lastCheckAt = 0;
@@ -81,6 +90,14 @@
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_ENC' });
       }
+    } catch (e) {}
+  }
+
+  async function clearShellCaches() {
+    try {
+      if (!window.caches) return;
+      var keys = await caches.keys();
+      await Promise.all(keys.filter(function (k) { return k.indexOf('moel-budget-shell-') === 0; }).map(function (k) { return caches.delete(k); }));
     } catch (e) {}
   }
 
@@ -250,6 +267,66 @@
     reloadForUpdate(ver);
     return true;
   }
+
+  /* ---------- 수동 업데이트(새로고침) 버튼 (v1.4.47) ----------
+   * 메인 히어로 카드 바로 밑 버튼을 누르면 일회성으로 동작한다.
+   * 1) 완료 플래그(moel_manual_update_done_1447)를 먼저 저장 → 새로고침 후에는 버튼을 숨긴다
+   * 2) .enc 캐시 + moel-budget-shell-* 캐시 정리, 서비스워커 reg.update() 시도(최대 1.5초)
+   * 3) 토스트("최신 버전을 불러오고 있어요...")와 함께 location.reload()
+   * 오프라인이면 캐시를 비우고 리로드했을 때 빈 화면이 될 수 있어 안내만 띄우고 아무것도 바꾸지 않는다.
+   */
+  function manualUpdateDone() {
+    return lsGet(LS_MANUAL_DONE) === '1';
+  }
+
+  function hideManualUpdateIfDone() {
+    if (!manualUpdateDone()) return;
+    var b = document.getElementById('manualUpdateBtn');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+  }
+
+  async function manualRefresh() {
+    if (reloading) return;
+    if (navigator.onLine === false) {
+      showUpdateToast('오프라인 상태예요. 연결한 뒤 다시 눌러 주세요.');
+      return;
+    }
+    lsSet(LS_MANUAL_DONE, '1');
+    reloading = true;
+    pendingReload = null;
+    stopOverlayWatch();
+    hideUpdateBanner();
+    var btn = document.getElementById('manualUpdateBtn');
+    if (btn) { btn.classList.add('is-busy'); btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    showUpdateToast(MANUAL_TOAST_TEXT);
+    var started = Date.now();
+    try { await clearEncCaches(); } catch (e) {}
+    try { await clearShellCaches(); } catch (e) {}
+    try {
+      var reg = null;
+      if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === 'function') {
+        reg = await navigator.serviceWorker.getRegistration();
+      }
+      if (reg && typeof reg.update === 'function') {
+        await Promise.race([
+          Promise.resolve(reg.update()).catch(function () {}),
+          new Promise(function (resolve) { setTimeout(resolve, MANUAL_SW_UPDATE_TIMEOUT_MS); })
+        ]);
+      }
+    } catch (e) {}
+    var wait = Math.max(0, MANUAL_TOAST_MS - (Date.now() - started));
+    setTimeout(function () { location.reload(); }, wait);
+  }
+
+  function bindManualUpdate() {
+    hideManualUpdateIfDone();
+    var b = document.getElementById('manualUpdateBtn');
+    if (!b || b.getAttribute('data-mu-bound') === '1') return;
+    b.setAttribute('data-mu-bound', '1');
+    b.addEventListener('click', function () { manualRefresh(); });
+  }
+
+  try { window.moelManualRefresh = manualRefresh; } catch (e) {}
 
   async function fetchEnc(rel, pwVersion) {
     var url = new URL(rel + '?v=' + encodeURIComponent(pwVersion), BASE).href;
@@ -500,6 +577,7 @@
       console.warn('[lock] app.js load failed', e);
     }
     bindLockNow();
+    bindManualUpdate();
     startVersionWatch(version);
     startBlockWatch();
   }
