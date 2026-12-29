@@ -76,6 +76,9 @@
         if (role.indexOf(',') >= 0) role = role.slice(role.lastIndexOf(',') + 1);
         role = role.replace(/^[-–•·\s]+/, '').trim();
         name = name.replace(/^[-–•·\s]+/, '').trim();
+        name = name.replace(/^[),\s]+/, '').replace(/[(\s]+$/, '').trim();
+        role = role.replace(/^[),\s]+/, '').replace(/[)\s]+$/, '').trim();
+        if (!name && role) { name = role; role = ''; }
         if (name === '휴대번호' || !name) name = name || pre.trim();
         if (name && !role) role = '';
         if (name || role) out.push({ role: role, name: name, phone: phone });

@@ -689,7 +689,7 @@
       const topLine = (acctBox || extraPills) ? `<div class="row-meta-line row-meta-top">${acctBox}${extraPills}</div>` : '';
       const execLine = execRef ? `<div class="row-meta-line row-meta-exec">${execRef}</div>` : '';
       return `
-      <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}">
+      <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}" data-account="${escapeHtml(p.account || '')}">
         <div class="row-main">
           <div class="row-title">${escapeHtml(p.name)}</div>
           <div class="row-meta">
@@ -708,7 +708,7 @@
     const acctHtml = (opts.showAccount !== false && p.account) ? `<span>· ${escapeHtml(p.account)}</span>` : '';
     const badgeHtml = [execRef, congPill, notePill, excelPill, exclPill, endedPill, dupPill].filter(Boolean).join('');
     return `
-      <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}">
+      <button type="button" class="project-row${opts.extra ? ' extra-row' : ''}" data-code="${escapeHtml(p.code)}" data-name="${escapeHtml(p.name)}" data-pdf="${escapeHtml(p.pdf_file || '')}" data-account="${escapeHtml(p.account || '')}">
         <div class="row-main">
           <div class="row-title">${escapeHtml(p.name)}</div>
           <div class="row-meta">
@@ -1064,13 +1064,21 @@
     b.addEventListener('click', () => activateTab(b.dataset.tab));
   });
 
-  function findLiteProject(code, name, pdfFile) {
+  function findLiteProject(code, name, pdfFile, account) {
     const ps = allItems();
     let hit = null;
+    if (account) {
+      // 같은 코드·이름이 계정만 다른 경우(9005-840 근복기금/산재기금)는 account까지 같아야 같은 사업이다
+      hit = ps.find(p => p.code === code && (p.account || '') === account && (!pdfFile || (p.pdf_file || '') === pdfFile) && (!name || p.name === name))
+        || ps.find(p => p.code === code && (p.account || '') === account && (!pdfFile || (p.pdf_file || '') === pdfFile))
+        || ps.find(p => p.code === code && (p.account || '') === account) || null;
+    }
     if (pdfFile) {
       // 같은 코드가 두 번 쓰인 사업(1056-315 제주/세종)은 pdf_file까지 같아야 같은 사업이다
-      hit = ps.find(p => p.code === code && p.pdf_file === pdfFile && (!name || p.name === name))
-        || ps.find(p => p.code === code && p.pdf_file === pdfFile);
+      if (!hit || hit.pdf_file !== pdfFile) {
+        hit = ps.find(p => p.code === code && p.pdf_file === pdfFile && (!name || p.name === name))
+          || ps.find(p => p.code === code && p.pdf_file === pdfFile) || hit;
+      }
     }
     if (!hit) hit = ps.find(p => p.code === code && p.name === name && (!pdfFile || p.pdf_file === pdfFile)) || null;
     if (!hit) hit = ps.find(p => p.code === code && p.name === name) || null;
@@ -1080,7 +1088,7 @@
 
   async function openProject(code, name, pdfFile, opts) {
     opts = opts || {};
-    const lite = findLiteProject(code, name, pdfFile);
+    const lite = findLiteProject(code, name, pdfFile, (opts && opts.account) || '');
     if (!lite) return;
     currentProject = lite;
     currentProjFull = null;
@@ -1142,7 +1150,8 @@
       if (!res.ok) throw new Error('load_failed');
       const json = await res.json();
       if (!currentProject || currentProject.code !== lite.code || currentProject.name !== lite.name
-        || (currentProject.pdf_file || '') !== (lite.pdf_file || '')) return;
+        || (currentProject.pdf_file || '') !== (lite.pdf_file || '')
+        || (currentProject.account || '') !== (lite.account || '')) return;
       currentProjFull = json.project || {};
       currentDetails = json.details || {};
       renderDetails();
@@ -2608,10 +2617,7 @@
     const lines = [];
     if (isEx) {
       if (lite.src_doc) lines.push(`<div>원문: <b>${escapeHtml(lite.src_doc)}</b>${lite.src_pages ? ` (p.${escapeHtml(lite.src_pages)})` : ''}</div>`);
-      if (lite.source === '엑셀 돈표 보완') lines.push(`<div>출처: <b>엑셀 돈표(붙임2 27년 국회확정 돈표 · 세출&지출)</b>${lite.src_row ? ` ${escapeHtml(lite.src_row)}행` : ''}</div>`);
-      if (lite.is_internal) lines.push('<div>내부거래·예치 항목으로 <b>총지출에서 제외</b>됩니다.</div>');
       if (proj.budget_26_note) lines.push(`<div>${escapeHtml(proj.budget_26_note)}</div>`);
-      if (proj.excel_code) lines.push(`<div>엑셀 돈표 코드: ${escapeHtml(proj.excel_code)}</div>`);
     } else {
       const pages = (proj.pdf_end && proj.pdf_start) ? (proj.pdf_end - proj.pdf_start + 1) : (proj.pdf_pages || null);
       if (proj.printed_page) lines.push(`<div>세부설명자료 원문: <b>${escapeHtml(proj.printed_page)}쪽</b>${proj.pdf_start ? ` (PDF ${escapeHtml(proj.pdf_start)}~${escapeHtml(proj.pdf_end)}쪽${pages ? ', ' + escapeHtml(pages) + '쪽' : ''})` : ''}</div>`);
@@ -2621,7 +2627,7 @@
     els.sheetSource.innerHTML = `<div class="src-box">${lines.length ? lines.join('') : '쪽번호 정보 없음'}</div>`;
     if (els.pdfActionRow) els.pdfActionRow.style.display = '';
     els.sheetMemoSource.innerHTML = isEx
-      ? `<div>${lines.join('')}</div><div style="margin-top:6px">비사업비·내부거래 항목은 개별 사업 PDF가 없어요. 원문 파일·엑셀 돈표 행 정보는 위와 같습니다.</div>`
+      ? `<div>${lines.join('')}</div><div style="margin-top:6px">개별 사업 원문 PDF 없음</div>`
       : (lines.length ? `<div>${lines.join('')}</div>` : '');
     // 세부사업 설명자료 PDF 버튼: PDF가 있으면 바로 열기, 비사업비 등은 비활성
     if (els.pdfPromptBtn) els.pdfPromptBtn.style.display = isEx ? 'none' : '';
@@ -3182,7 +3188,7 @@
   els.projectList.addEventListener('click', e => {
     const row = e.target.closest('.project-row');
     if (!row) return;
-    openProject(row.dataset.code, row.dataset.name, row.dataset.pdf || '');
+    openProject(row.dataset.code, row.dataset.name, row.dataset.pdf || '', { account: row.dataset.account || '' });
   });
 
   const summaryModal = {
@@ -3393,7 +3399,7 @@
     searchOverlay.input.blur();
     const code = row.dataset.code, name = row.dataset.name, pdf = row.dataset.pdf || '';
     // 검색 오버레이는 아래에 그대로 두고 사업 상세를 위에 쌓는다 → 뒤로가기 한 번에 검색 결과로 돌아온다.
-    openProject(code, name, pdf);
+    openProject(code, name, pdf, { account: row.dataset.account || '' });
   });
 
   // Fullscreen zoom viewer logic (native scroll container so Android drawer doesn't intercept horizontal drag)
@@ -3962,7 +3968,7 @@
         const amt = `${eok < 0 ? '△' : '+'}${fmtEokPlain(eok)}억`;
         const codeBtn = it.code
           ? `<button type="button" class="tr-code" data-code="${escapeHtml(it.code)}" data-pdf="${escapeHtml(it.pdf_file || '')}">[${escapeHtml(it.code)}]</button>`
-          : `<span class="tr-code" style="cursor:default;color:var(--quiet)">목차 외</span>`;
+          : '';
         const showNo = it.no !== lastNo ? it.no : '';
         lastNo = it.no;
         return `<div class="tr-row">
@@ -4042,7 +4048,7 @@
   function njRowHtml(it) {
     const chip = it.code
       ? `<button type="button" class="nj-code" data-code="${escapeHtml(it.code)}" data-name="${escapeHtml(it.project || '')}" data-pdf="${escapeHtml(it.pdf_file || '')}" title="${escapeHtml(it.match_note || '')}"><span class="nj-code-code">[${escapeHtml(it.code)}]</span> ${escapeHtml(it.project || '')} ›</button>`
-      : `<span class="nj-code static">목차 외 신설</span>`;
+      : '';
     const cong = it.congress
       ? `<div class="nj-tags"><span class="nj-tag">국회 증액 · ${escapeHtml(it.congress)}</span></div>`
       : '';
@@ -5050,11 +5056,7 @@
   }
 
   function prAllHtml() {
-    return prKpisHtml()
-      + '<div class="pr-allhead"><div class="pr-all-t">8개 프로그램 한눈에</div><div class="pr-all-hint">카드를 눌러도 상세가 열려요</div></div>'
-      + prCardsHtml()
-      + '<div class="pr-tblhead">전체 비교표 <span>(단위: 억원)</span></div>'
-      + prTableHtml();
+    return prKpisHtml();
   }
 
   function prFocusHtml(id) {
@@ -5370,7 +5372,7 @@
       + '<div class="pr-panel" id="programPanel" role="tabpanel" aria-labelledby="prTabProgram" hidden><div class="pr-wrap">'
       + '<div class="pr-bar"><button type="button" class="pr-chip" id="prAllChip" aria-pressed="true">↺ 전체 보기</button><span class="pr-sel" id="prSelTxt" aria-live="polite"></span></div>'
       + '<div class="pr-stage">' + vennSvgHtml() + '<div class="pr-legend" aria-hidden="true">' + legend + '</div>'
-      + '<div class="pr-hint-badge" role="note"><span class="pr-hint-ico" aria-hidden="true"></span>원을 누르면 프로그램별 집중 카드로 바뀝니다</div></div>'
+      + '</div>'
       + '<div id="vennDetail" class="pr-detail"><div class="pr-all" data-pr-all>' + prAllHtml() + '</div><div class="pr-focus" data-pr-focus hidden></div></div>'
       + '</div></div>'
       + '<div class="pr-panel" id="targetPanel" role="tabpanel" aria-labelledby="prTabTarget" hidden><div class="tg-wrap">' + tgInnerHtml() + '</div></div>';
