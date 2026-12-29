@@ -13,6 +13,16 @@
  * - 기기 기록(v1.4.12): 브라우저마다 고유 device_id(localStorage moel_device_id)와 기기 종류 라벨(Android·iPhone·iPad·Mac·Windows… UA 판별)을 만들어
  *           GAS verify 요청(주소 쿼리 + JSON 본문)에 함께 보낸다. 로그아웃·원격 차단·pw_version 변경 때도 지우지 않아
  *           같은 기기(브라우저)면 다시 로그인해도 같은 device_id 로 시트에 기록된다(구버전 GAS는 추가 파라미터를 무시해 그대로 동작).
+ * - 새 버전 자동 반영(v1.4.46): 부팅 때 fetchVersion() 으로 받은 app_version 을 loadedAppVersion 으로 기억하고,
+ *           포그라운드 복귀(visibilitychange → visible / focus, 마지막 확인 후 15초 이상)와 주기 확인(3분, 온라인·화면 표시 중) 때
+ *           version.json 을 조용히 다시 읽어(fetchVersion) 서비스워커 업데이트(reg.update)도 함께 확인한다.
+ *           서버 app_version 이 loadedAppVersion 과 다르면(새 버전 배포 감지) 암호화 캐시(.enc)를 선제 정리한 뒤,
+ *           읽고 있는 모달·PDF 뷰어(.backdrop.open · .search-overlay.open · .zoom-viewer.open)가 없으면
+ *           토스트("새 버전(vX.X.X)을 반영하고 있어요")와 함께 location.reload(), 읽는 중이면 pendingReload 로 잡아 두고
+ *           상단 배너만 조용히 띄운 뒤 그 화면이 닫히는 순간(MutationObserver) 또는 다음 복귀 때 자동 리로드한다.
+ *           reloading 플래그로 중복 리로드를 막고, 20초 안 3회를 넘는 자동 리로드는 무한 리로드 방지로 중단한다.
+ * - 서비스워커 controllerchange(v1.4.46): 최초 설치(기존 controller 없음)는 hadController 로 구분해 무시하고,
+ *           실제 업데이트 교체일 때만 서버 app_version 을 확인해 아직 구버전 페이지면 위와 같은 안전 리로드를 탄다.
  */
 (function () {
   'use strict';
@@ -27,7 +37,24 @@
   var NOTICE_KEY = 'moel_lock_notice';
   var VERIFY_TIMEOUT_MS = 12000;
   var RECHECK_MIN_MS = 30000;
+  // ---- 새 버전 자동 반영 (v1.4.46) ----
+  var UPDATE_CHECK_MIN_MS = 15000;        // 포그라운드 복귀 때 최소 확인 간격
+  var UPDATE_POLL_MS = 3 * 60 * 1000;     // 주기 확인(온라인·화면 표시 중) 3분
+  var UPDATE_TOAST_MS = 900;              // 토스트를 보여 주고 리로드하기까지
+  var UPDATE_LOOP_KEY = 'moel_update_reloads';
+  var UPDATE_LOOP_WINDOW_MS = 20000;      // 무한 리로드 방지: 이 시간 안에
+  var UPDATE_LOOP_MAX = 3;                //   자동 리로드가 3회를 넘으면 중단
+  var UPDATE_BANNER_TEXT = '이 화면을 닫으면 자동 반영';
   var cachedVersion = null;
+  var loadedAppVersion = null;            // 부팅 때 version.json 으로 받은 app_version (= 지금 페이지가 기준하는 버전)
+  var lastCheckAt = 0;
+  var pendingReload = null;               // { version } — 모달·뷰어를 읽는 중이라 미뤄 둔 자동 리로드
+  var reloading = false;                  // location.reload() 중복 방지 가드
+  var swRegistration = null;
+  var overlayObserver = null;
+  var updateToastTimer = null;
+  var hadController = false;
+  try { hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch (e) {}
   var appMounted = false;
   var watching = false;
   var blockWatchOn = false;
@@ -62,6 +89,166 @@
     var res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error('version_http_' + res.status);
     return await res.json();
+  }
+
+  /* ---------- 자동 업데이트 안내 UI (토스트 · 상단 대기 배너) — 잠금 화면·앱·모달 위 모두에서 보이게 z-index 600 ---------- */
+  function ensureUpdateUi() {
+    if (document.getElementById('updateToast')) return;
+    if (!document.body) return;
+    var st = document.createElement('style');
+    st.id = 'updateUiStyle';
+    st.textContent =
+      '.update-toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,12px);' +
+      'background:rgb(17 18 20 / .92);color:#fff;font-size:13px;font-weight:600;line-height:1.4;padding:10px 16px;border-radius:12px;' +
+      'max-width:min(86vw,420px);text-align:center;opacity:0;pointer-events:none;transition:opacity 160ms ease-out,transform 160ms ease-out;z-index:600;}' +
+      '.update-toast.show{opacity:1;transform:translate(-50%,0);}' +
+      '.update-banner{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-160%);' +
+      'max-width:calc(100vw - 24px);box-sizing:border-box;background:rgb(23 63 99 / .96);color:#fff;font-size:12.5px;font-weight:700;' +
+      'line-height:1.35;letter-spacing:-.01em;padding:8px 14px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
+      'opacity:0;pointer-events:none;box-shadow:0 6px 18px rgb(0 0 0 / .22);transition:opacity 180ms ease-out,transform 180ms ease-out;z-index:600;}' +
+      '.update-banner.show{opacity:1;transform:translate(-50%,0);}';
+    (document.head || document.documentElement).appendChild(st);
+    var toast = document.createElement('div');
+    toast.id = 'updateToast';
+    toast.className = 'update-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+    var banner = document.createElement('div');
+    banner.id = 'updateBanner';
+    banner.className = 'update-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    document.body.appendChild(banner);
+  }
+
+  function showUpdateToast(msg) {
+    try {
+      ensureUpdateUi();
+      var t = document.getElementById('updateToast');
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add('show');
+      if (updateToastTimer) clearTimeout(updateToastTimer);
+      updateToastTimer = setTimeout(function () { t.classList.remove('show'); }, 6000);
+    } catch (e) {}
+  }
+
+  function showUpdateBanner(msg, version) {
+    try {
+      ensureUpdateUi();
+      var b = document.getElementById('updateBanner');
+      if (!b) return;
+      b.textContent = msg;
+      if (version) b.setAttribute('data-version', version); else b.removeAttribute('data-version');
+      b.classList.add('show');
+    } catch (e) {}
+  }
+
+  function hideUpdateBanner() {
+    try {
+      var b = document.getElementById('updateBanner');
+      if (b) { b.classList.remove('show'); b.removeAttribute('data-version'); }
+    } catch (e) {}
+  }
+
+  /* ---------- 새 버전 자동 반영 (v1.4.46) ----------
+   * 서버 version.json 의 app_version 이 loadedAppVersion 과 다르면 새 배포로 본다.
+   * - 읽는 중인 모달·PDF 뷰어(.backdrop.open, .search-overlay.open, .zoom-viewer.open)가 없으면
+   *   .enc 캐시를 선제 정리하고 토스트 후 location.reload()
+   * - 읽는 중이면 pendingReload 로 잡아 두고 상단 배너만 띄운 뒤, 모달이 닫히는 순간(MutationObserver)이나
+   *   다음 복귀 때 같은 방식으로 리로드한다. reloading 플래그로 중복 리로드를 막는다.
+   */
+  function isReadingOverlayOpen() {
+    try {
+      return !!document.querySelector('.backdrop.open, .search-overlay.open, .zoom-viewer.open');
+    } catch (e) { return false; }
+  }
+
+  function updatePendingBanner() {
+    if (!pendingReload) return;
+    showUpdateBanner('새 버전(v' + pendingReload.version + ') 준비됨 · ' + UPDATE_BANNER_TEXT, pendingReload.version);
+  }
+
+  function handleNewVersion(newVer) {
+    if (reloading) return;
+    if (pendingReload) {
+      if (pendingReload.version !== newVer) { pendingReload.version = newVer; updatePendingBanner(); }
+      return;
+    }
+    if (isReadingOverlayOpen()) {
+      pendingReload = { version: newVer };
+      updatePendingBanner();
+      watchOverlayClose();
+      return;
+    }
+    reloadForUpdate(newVer);
+  }
+
+  function watchOverlayClose() {
+    if (overlayObserver) return;
+    try {
+      overlayObserver = new MutationObserver(function () {
+        if (!pendingReload || reloading) return;
+        if (isReadingOverlayOpen()) return;
+        var ver = pendingReload.version;
+        stopOverlayWatch();
+        hideUpdateBanner();
+        reloadForUpdate(ver);
+      });
+      // 모달·오버레이는 모두 class 'open' 토글로 열고 닫으므로 class 변화만 감시한다
+      overlayObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
+    } catch (e) {}
+  }
+
+  function stopOverlayWatch() {
+    if (overlayObserver) {
+      try { overlayObserver.disconnect(); } catch (e) {}
+      overlayObserver = null;
+    }
+  }
+
+  // 무한 리로드 방지 — 짧은 시간 안에 자동 리로드가 여러 번 겹치면 멈춘다
+  function allowAutoReload(version) {
+    try {
+      var now = Date.now();
+      var arr = [];
+      try { arr = JSON.parse(ssGet(UPDATE_LOOP_KEY) || '[]') || []; } catch (e0) { arr = []; }
+      arr = arr.filter(function (t) { return typeof t === 'number' && now - t < UPDATE_LOOP_WINDOW_MS; });
+      if (arr.length >= UPDATE_LOOP_MAX) {
+        console.warn('[lock] 자동 업데이트 리로드가 반복되어 중단합니다', version);
+        return false;
+      }
+      arr.push(now);
+      ssSet(UPDATE_LOOP_KEY, JSON.stringify(arr));
+    } catch (e) {}
+    return true;
+  }
+
+  async function reloadForUpdate(version) {
+    if (reloading) return;
+    if (!allowAutoReload(version)) return;
+    reloading = true;
+    pendingReload = null;
+    stopOverlayWatch();
+    hideUpdateBanner();
+    showUpdateToast('새 버전(v' + version + ')을 반영하고 있어요');
+    var started = Date.now();
+    // 암호화 캐시(.enc) 선제 정리 — 새 버전의 셸·스크립트로 리로드하기 전에 옛 데이터 캐시를 비운다
+    try { await clearEncCaches(); } catch (e) {}
+    var wait = Math.max(0, UPDATE_TOAST_MS - (Date.now() - started));
+    setTimeout(function () { location.reload(); }, wait);
+  }
+
+  // 미뤄 둔 새 버전이 있고 읽는 화면이 없으면 바로 반영한다 (다음 복귀·주기 확인 때)
+  function applyPendingReloadIfReady() {
+    if (!pendingReload || reloading) return false;
+    if (isReadingOverlayOpen()) return false;
+    var ver = pendingReload.version;
+    stopOverlayWatch();
+    hideUpdateBanner();
+    reloadForUpdate(ver);
+    return true;
   }
 
   async function fetchEnc(rel, pwVersion) {
@@ -329,27 +516,56 @@
     });
   }
 
-  /* ---------- 비밀번호 변경 감지 (앱을 켜 둔 사이에도) ---------- */
+  /* ---------- 비밀번호 변경 · 새 버전 배포 감지 (앱을 켜 둔 사이에도) ----------
+   * v1.4.46: 비밀번호(pw_version) 변경 감지에 더해, 서버 app_version 이 loadedAppVersion 과 달라지면
+   *           새 버전 자동 반영(handleNewVersion)을 탄다. 포그라운드 복귀(visibilitychange·focus·pageshow·online) 때는
+   *           마지막 확인 후 15초가 지났으면 fetchVersion() 과 reg.update() 를 조용히 실행하고,
+   *           온라인·화면 표시 중에는 3분 간격으로도 확인한다.
+   */
   function startVersionWatch(version) {
     if (watching) return;
     watching = true;
-    var lastCheck = 0;
     async function check() {
+      if (reloading) return;
       var now = Date.now();
-      if (now - lastCheck < 15000) return;
-      lastCheck = now;
-      try {
-        var v = await fetchVersion();
+      if (now - lastCheckAt < UPDATE_CHECK_MIN_MS) return;
+      lastCheckAt = now;
+      var v = null;
+      try { v = await fetchVersion(); } catch (e) { v = null; }
+      if (v && !reloading) {
         var storedVer = lsGet(LS_PWVER);
-        var changed = (v.pw_version !== version.pw_version) || (String(storedVer) !== String(v.pw_version));
-        if (changed) forceLockForPwChange();
+        var changed = (v.pw_version !== version.pw_version) || (storedVer != null && String(storedVer) !== String(v.pw_version));
+        if (changed) { forceLockForPwChange(); return; }
+        var sv = (v.app_version != null) ? String(v.app_version) : '';
+        if (sv && loadedAppVersion && sv !== loadedAppVersion) { handleNewVersion(sv); return; }
+      }
+      // 버전 변경이 없어도 서비스워커 업데이트는 조용히 확인한다
+      try {
+        if (swRegistration && typeof swRegistration.update === 'function') {
+          var up = swRegistration.update();
+          if (up && typeof up.catch === 'function') up.catch(function () {});
+        }
       } catch (e) {}
     }
+    function onForeground() {
+      if (applyPendingReloadIfReady()) return;
+      check();
+    }
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') check();
+      if (document.visibilityState === 'visible') onForeground();
     });
-    window.addEventListener('focus', check);
-    window.addEventListener('pageshow', function (ev) { if (ev.persisted) check(); });
+    window.addEventListener('focus', onForeground);
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) onForeground(); });
+    window.addEventListener('online', onForeground);
+    // 주기 확인: 온라인이고 화면이 보일 때만
+    try {
+      setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        if (navigator.onLine === false) return;
+        if (applyPendingReloadIfReady()) return;
+        check();
+      }, UPDATE_POLL_MS);
+    } catch (e) {}
   }
 
   async function forceLockForPwChange() {
@@ -546,6 +762,9 @@
       return;
     }
     var v = cachedVersion;
+    // v1.4.46: 이 페이지가 기준하는 서버 app_version 을 기억하고, 잠금 화면에 떠 있는 동안에도 새 버전을 감시한다
+    loadedAppVersion = (v.app_version != null) ? String(v.app_version) : null;
+    startVersionWatch(v);
     var verEl = $('lockVersion');
     if (verEl) verEl.textContent = 'v' + (v.app_version || '1.0') + ' · © 2027년 고용노동부 예산팀';
 
@@ -591,11 +810,34 @@
     setLockBusy(false);
   }
 
+  /* ---------- 서비스워커 컨트롤러 교체 감지 (v1.4.46) ----------
+   * - 최초 설치·첫 claim(hadController=false)에는 아무것도 하지 않는다 → 무한 리로드 방지
+   * - 실제 업데이트로 컨트롤러가 바뀌면 서버 app_version 을 확인해, 이 페이지가 아직 구버전일 때만
+   *   위와 같은 안전 리로드(handleNewVersion → 모달 열려 있으면 대기, 아니면 캐시 정리 + 토스트 + 리로드)를 탄다
+   */
+  async function onServiceWorkerControllerChange() {
+    if (reloading) return;
+    var v = null;
+    try { v = await fetchVersion(); } catch (e) { v = null; }
+    if (reloading) return;
+    var sv = (v && v.app_version != null) ? String(v.app_version) : '';
+    if (sv && loadedAppVersion && sv !== loadedAppVersion) handleNewVersion(sv);
+  }
+
   // Service Worker 등록 (PWA · 아이폰 홈 화면 추가)
   if ('serviceWorker' in navigator) {
+    try {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) { hadController = true; return; }
+        onServiceWorkerControllerChange();
+      });
+    } catch (e) {}
     window.addEventListener('load', function () {
       try {
-        navigator.serviceWorker.register(new URL('sw.js', BASE).href, { scope: BASE }).catch(function () {});
+        navigator.serviceWorker.register(new URL('sw.js', BASE).href, { scope: BASE }).then(function (reg) {
+          swRegistration = reg;
+          return reg;
+        }).catch(function () {});
       } catch (e) {}
     });
   }
