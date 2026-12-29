@@ -151,6 +151,9 @@
     openProgramBtn: document.getElementById('openProgramBtn'),
     outsourceBackdrop: document.getElementById('outsourceOverlay'),
     closeOutsourceBtn: document.getElementById('closeOutsourceBtn'),
+    youthJobsBackdrop: document.getElementById('youthJobsOverlay'),
+    closeYouthJobsBtn: document.getElementById('closeYouthJobsBtn'),
+    youthJobsBody: document.getElementById('youthJobsBody'),
     fundBalanceBackdrop: document.getElementById('fundBalanceOverlay'),
     closeFundBalanceBtn: document.getElementById('closeFundBalanceBtn'),
     fundBalanceSub: document.getElementById('fundBalanceSub'),
@@ -2867,6 +2870,7 @@
       case 'totalcost': return els.totalCostBackdrop;
       case 'program': return els.programBackdrop;
       case 'outsource': return els.outsourceBackdrop;
+      case 'youthjobs': return els.youthJobsBackdrop;
       case 'copyfallback': return els.copyFallbackBackdrop;
       case 'pdfviewer': return els.pdfViewerBackdrop;
       case 'memorestore': return memoUi.restoreBackdrop;
@@ -2893,6 +2897,7 @@
     else if (name === 'totalcost') rawCloseTotalCost();
     else if (name === 'program') rawCloseProgram();
     else if (name === 'outsource') rawCloseOutsource();
+    else if (name === 'youthjobs') rawCloseYouthJobs();
     else if (name === 'copyfallback') rawCloseCopyFallback();
     else if (name === 'pdfviewer') rawClosePdfViewer();
     else if (name === 'memorestore') rawCloseMemoRestore();
@@ -3719,6 +3724,7 @@
     agenda: () => openAgendaModal(),
     totalcost: () => openTotalCostModal(),
     outsource: () => openOutsourceModal(),
+    youthjobs: () => openYouthJobsModal(),
   };
   const EXTRA_REFS = ((window.BudgetFunds && window.BudgetFunds.EXTRA_REFS) || []).map(r => Object.assign({}, r, { open: EXTRA_REF_OPENERS[r.id] || (() => {}) }));
 
@@ -5465,6 +5471,174 @@
     syncExtraXScroll();
     if (!(opts && opts.noHistory)) pushOverlay('outsource');
   }
+
+  // ---------------------------------------------------------------- '27년 청년 공공일자리 예산 반영 현황 (추가참고 13 · v1.4.40)
+  // 원본: 노동부_청년_공공일자리_예산_반영_현황_정리본.hwpx — 22개 사업(노동부 자체 3 · 산하기관 19)
+  // 전체 표는 인원·기간·'27 확정 금액이 중심이고, 각 사업 행을 누르면 그 아래에
+  // 당초 요구내용 / '27 본예산(확정 기준) 세부 내역이 펼쳐진다(재클릭 시 접힘).
+  const YOUTH_JOBS = (window.BudgetFunds && window.BudgetFunds.YOUTH_JOBS) || { title: '', rows: [] };
+  const YJ_SCOPES = [
+    { id: 'all', label: '전체' },
+    { id: 'self', label: '노동부 자체' },
+    { id: 'agency', label: '산하기관' },
+  ];
+  let yjScope = 'all';
+  const yjOpenSet = {};
+  function yjFmt(n) {
+    const v = Math.round(Number(n) * 100) / 100;
+    const parts = String(Math.abs(v)).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (v < 0 ? '-' : '') + parts.join('.');
+  }
+  function yjDelta(n) {
+    const v = Math.round(Number(n) * 100) / 100;
+    return v === 0 ? '±0' : (v > 0 ? '+' : '△') + yjFmt(Math.abs(v));
+  }
+  function yjPct(req, fin) {
+    if (!req) return '';
+    const p = (fin - req) / req * 100;
+    return (p > 0 ? '+' : p < 0 ? '-' : '') + Math.abs(p).toFixed(1) + '%';
+  }
+  function yjBadgeCls(b) { return b === '감축' ? 'cut' : (b === '조정' ? 'adj' : 'keep'); }
+  function yjItemsHtml(side) {
+    return (side.items || []).map(it => {
+      const f = (it.formula && it.formula.length) ? String(it.formula[0]).replace(/^\(/, '').replace(/\)$/, '') : '';
+      const subs = (it.subs || []).map(s => `<div class="yj-item-sub">${escapeHtml(s)}</div>`).join('');
+      const extra = it.extra ? ` <span class="yj-item-x">${escapeHtml(it.extra)}</span>` : '';
+      return `<div class="yj-item"><div class="yj-item-top"><span class="yj-item-l">${escapeHtml(it.label)}</span><span class="yj-item-v">${escapeHtml(it.amt)}${extra}</span></div>${f ? `<div class="yj-item-f">${escapeHtml(f)}</div>` : ''}${subs}</div>`;
+    }).join('');
+  }
+  function yjNotesHtml(notes) {
+    if (!notes || !notes.length) return '';
+    return `<div class="yj-notes">${notes.map(n => {
+      const t = String(n);
+      const c = t.charAt(0) === '→' ? ' yj-note-arrow' : (t.charAt(0) === '·' ? ' yj-note-dot' : '');
+      return `<div class="yj-note${c}">${escapeHtml(t)}</div>`;
+    }).join('')}</div>`;
+  }
+  function yjDetailHtml(r) {
+    const d = r.fin - r.req;
+    return `<div class="yj-det">
+      <section class="yj-dcol yj-dreq">
+        <div class="yj-dtop"><span class="yj-dtag">당초 요구내용</span><span class="yj-damt">${yjFmt(r.reqD.amount)}<em>백만원</em></span></div>
+        <div class="yj-ditems">${yjItemsHtml(r.reqD)}</div>
+      </section>
+      <section class="yj-dcol yj-dfin">
+        <div class="yj-dtop"><span class="yj-dtag">'27 본예산 (확정 기준)</span><span class="yj-damt">${yjFmt(r.finD.amount)}<em>백만원</em></span>${d !== 0 ? `<span class="yj-ddelta">요구 대비 ${yjDelta(d)}</span>` : '<span class="yj-ddelta flat">요구와 동일</span>'}</div>
+        <div class="yj-ditems">${yjItemsHtml(r.finD)}</div>
+        ${yjNotesHtml(r.finD.notes)}
+      </section>
+    </div>`;
+  }
+  function yjRowHtml(r) {
+    const d = r.fin - r.req;
+    const open = !!yjOpenSet[r.id];
+    const owner = escapeHtml(r.ownerShort || r.owner) + (r.ownerSub ? `<span class="yj-osub">${escapeHtml(r.ownerSub)}</span>` : '');
+    return `<tr class="yj-row${open ? ' open' : ''}" data-yj-id="${r.id}" tabindex="0" role="button" aria-expanded="${open ? 'true' : 'false'}" aria-controls="yjDet${r.id}">
+      <td class="yj-t-owner"><span class="yj-owner">${owner}</span></td>
+      <td class="yj-t-name"><span class="yj-caret" aria-hidden="true">▸</span><span class="yj-name">${escapeHtml(r.name)}</span></td>
+      <td class="yj-t-num"><b>${yjFmt(r.people)}</b>${r.peopleSub ? `<span class="yj-sub">${escapeHtml(r.peopleSub)}</span>` : ''}</td>
+      <td class="yj-t-mon"><b>${r.months ? escapeHtml(r.months) : '—'}</b>${r.monthsSub ? `<span class="yj-sub">${escapeHtml(r.monthsSub)}</span>` : ''}</td>
+      <td class="yj-t-fin"><b>${yjFmt(r.fin)}</b><span class="yj-finb"><span class="yj-badge yj-b-${yjBadgeCls(r.badge)}">${escapeHtml(r.badge)}</span>${d !== 0 ? `<span class="yj-delta">${yjDelta(d)}</span>` : ''}</span></td>
+    </tr>
+    <tr class="yj-det-row" id="yjDet${r.id}" data-yj-for="${r.id}"${open ? '' : ' hidden'}><td colspan="5">${yjDetailHtml(r)}</td></tr>`;
+  }
+  function yjToggleRow(row) {
+    const id = row.dataset.yjId;
+    const det = document.getElementById('yjDet' + id);
+    if (!det) return;
+    const willOpen = det.hidden;
+    det.hidden = !willOpen;
+    row.classList.toggle('open', willOpen);
+    row.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) yjOpenSet[id] = true; else delete yjOpenSet[id];
+  }
+  function renderYouthJobs() {
+    const body = els.youthJobsBody;
+    if (!body || !YOUTH_JOBS || !Array.isArray(YOUTH_JOBS.rows)) return;
+    const all = YOUTH_JOBS.rows;
+    const scoped = all.filter(r => yjScope === 'all' || r.scope === yjScope);
+    const sum = (arr, k) => arr.reduce((s, r) => s + Number(r[k] || 0), 0);
+    const people = sum(scoped, 'people'), reqPeople = sum(scoped, 'reqPeople'), req = sum(scoped, 'req'), fin = sum(scoped, 'fin');
+    const delta = fin - req;
+    const pDelta = people - reqPeople;
+    const nOf = sc => all.filter(r => r.scope === sc);
+    const nSelf = nOf('self').length, nAgency = nOf('agency').length;
+    const bCount = b => all.filter(r => r.badge === b).length;
+    const chips = YJ_SCOPES.map(s => {
+      const n = s.id === 'all' ? all.length : (s.id === 'self' ? nSelf : nAgency);
+      return `<button type="button" class="yj-chip" data-yj-scope="${s.id}" aria-pressed="${yjScope === s.id ? 'true' : 'false'}">${s.label}<i>${n}</i></button>`;
+    }).join('');
+    const kpis = `<div class="yj-kpis">
+      <div class="yj-kpi"><div class="yj-kpi-l">총 사업 수</div><div class="yj-kpi-v"><em>${scoped.length}</em><span>개</span></div><div class="yj-kpi-s">노동부 자체 ${nSelf} · 산하기관 ${nAgency}</div></div>
+      <div class="yj-kpi"><div class="yj-kpi-l">'27 확정 총 인원</div><div class="yj-kpi-v"><em>${yjFmt(people)}</em><span>명</span></div><div class="yj-kpi-s">당초 요구 ${yjFmt(reqPeople)}명 대비 <b class="${pDelta < 0 ? 'dn' : 'flat'}">${pDelta === 0 ? '±0' : (pDelta < 0 ? '△' : '+') + yjFmt(Math.abs(pDelta))}명</b></div></div>
+      <div class="yj-kpi"><div class="yj-kpi-l">'27 확정 총액</div><div class="yj-kpi-v"><em>${yjFmt(fin)}</em><span>백만원</span></div><div class="yj-kpi-s">당초 요구 ${yjFmt(req)}백만원 대비 <b class="${delta < 0 ? 'dn' : 'flat'}">${yjDelta(delta)}</b> (${yjPct(req, fin)})</div></div>
+    </div>`;
+    const groupMeta = sc => {
+      const rs = nOf(sc);
+      return `${rs.length}개 사업 · ${yjFmt(sum(rs, 'people'))}명 · ${yjFmt(sum(rs, 'fin'))}백만원`;
+    };
+    let tbody = '';
+    [['self', '노동부 자체'], ['agency', '산하기관']].forEach(g => {
+      if (yjScope !== 'all' && yjScope !== g[0]) return;
+      tbody += `<tr class="yj-grow"><td colspan="5"><div class="yj-grow-in"><span class="yj-gname">${g[1]}</span><span class="yj-gmeta">${groupMeta(g[0])}</span></div></td></tr>`;
+      nOf(g[0]).forEach(r => { tbody += yjRowHtml(r); });
+    });
+    tbody += `<tr class="yj-total"><td colspan="2" class="yj-t-tl">합계 · ${scoped.length}개 사업</td><td class="yj-t-num"><b>${yjFmt(people)}</b></td><td class="yj-t-mon"><b>—</b></td><td class="yj-t-fin"><b>${yjFmt(fin)}</b>${delta !== 0 ? `<span class="yj-sub">${yjDelta(delta)}</span>` : ''}</td></tr>`;
+    body.innerHTML = `<div class="yj-wrap">
+      ${kpis}
+      <div class="yj-bar"><div class="yj-chips" role="group" aria-label="구분 필터">${chips}</div><div class="yj-ccount">표시 <b>${scoped.length}</b> / ${all.length}개 사업</div></div>
+      <div class="yj-tablewrap"><table class="yj-table" aria-label="'27년 청년 공공일자리 예산 반영 현황 표">
+        <colgroup><col class="yj-c-owner"><col class="yj-c-name"><col class="yj-c-num"><col class="yj-c-mon"><col class="yj-c-fin"></colgroup>
+        <thead><tr>
+          <th scope="col" class="yj-h-owner">채용 주체</th>
+          <th scope="col" class="yj-h-name">사업명</th>
+          <th scope="col" class="yj-h-num">인원<small>(명)</small></th>
+          <th scope="col" class="yj-h-mon">기간<small>(개월)</small></th>
+          <th scope="col" class="yj-h-fin">'27 확정<small>(백만원)</small></th>
+        </tr></thead>
+        <tbody>${tbody}</tbody>
+      </table></div>
+      <div class="yj-foot">
+        <p>* 인원·기간은 <b>'27 본예산(확정 기준)</b> 산식에서 뽑았습니다. 기간 <b>—</b> 2건(사회적기업 데이터정비 및 표준화 · 중소기업 청년 AI 코치)은 원문 확정 산식에 기간 표기가 없습니다.</p>
+        <p>* 장애맞춤형 안심일터 조성은 76명×5개월×2회 + 2명×11개월(인원 154명 · 기간 5·11개월)입니다.</p>
+        <p>* 배지: <b>감축</b> 채용인원 감소(${bCount('감축')}) · <b>조정</b> 단가·기간·운영비 조정(${bCount('조정')}) · <b>유지</b> 요구액 그대로(${bCount('유지')}) — 22개 사업 전체 기준.</p>
+        <p>* 각 사업 행을 누르면 <b>당초 요구내용</b>과 <b>'27 본예산(확정 기준)</b> 세부 내역이 펼쳐집니다(다시 누르면 접힘).</p>
+      </div>
+    </div>`;
+  }
+  function rawCloseYouthJobs() { if (els.youthJobsBackdrop) els.youthJobsBackdrop.classList.remove('open'); }
+  function closeYouthJobs() { requestCloseOverlay('youthjobs', rawCloseYouthJobs); }
+  if (els.closeYouthJobsBtn) els.closeYouthJobsBtn.addEventListener('click', closeYouthJobs);
+  if (els.youthJobsBackdrop) els.youthJobsBackdrop.addEventListener('click', e => {
+    if (e.target === els.youthJobsBackdrop) closeYouthJobs();
+  });
+  function openYouthJobsModal(opts) {
+    if (!els.youthJobsBackdrop) return;
+    yjScope = 'all';
+    Object.keys(yjOpenSet).forEach(k => { delete yjOpenSet[k]; });
+    renderYouthJobs();
+    els.youthJobsBackdrop.classList.add('open');
+    const sb = els.youthJobsBody ? els.youthJobsBody.closest('.sheet-body') : null;
+    if (sb) sb.scrollTop = 0;
+    if (!(opts && opts.noHistory)) pushOverlay('youthjobs');
+  }
+  if (els.youthJobsBody) {
+    els.youthJobsBody.addEventListener('click', e => {
+      const chip = e.target.closest('.yj-chip[data-yj-scope]');
+      if (chip) { yjScope = chip.dataset.yjScope; renderYouthJobs(); return; }
+      const row = e.target.closest('.yj-row[data-yj-id]');
+      if (row) yjToggleRow(row);
+    });
+    els.youthJobsBody.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target && e.target.closest ? e.target.closest('.yj-row[data-yj-id]') : null;
+      if (!row) return;
+      e.preventDefault();
+      yjToggleRow(row);
+    });
+  }
+
 
   // ---- 추가참고 와이드 표: 가로 스크롤 안내·오른쪽 페이드·마우스 드래그 (v1.4.18) ----
   function syncExtraXScroll() {

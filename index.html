@@ -3205,7 +3205,7 @@
   .new-note { font-size: 11.5px; color: var(--quiet); line-height: 1.4; margin-top: 2px; }
   .new-amount { font-weight: 800; }
   /* ---- 추가참고: 우리부 융자 사업 비교표 / 고용노동부 예타 조사(면제) 요구 현황 (v1.4.17) ---- */
-  #loanOverlay, #yetaOverlay, #agendaOverlay, #totalCostOverlay, #programOverlay, #outsourceOverlay {
+  #loanOverlay, #yetaOverlay, #agendaOverlay, #totalCostOverlay, #programOverlay, #outsourceOverlay, #youthJobsOverlay {
     --ex-accent: #1D4ED8;
     --ex-on-accent: #FFFFFF;
     --ex-soft: #EEF3FC;
@@ -3232,7 +3232,7 @@
     --ex-g3: #6938EF;
   }
   @media (prefers-color-scheme: dark) {
-    #loanOverlay, #yetaOverlay, #agendaOverlay, #totalCostOverlay, #programOverlay, #outsourceOverlay {
+    #loanOverlay, #yetaOverlay, #agendaOverlay, #totalCostOverlay, #programOverlay, #outsourceOverlay, #youthJobsOverlay {
       --ex-accent: #84ADFF;
       --ex-on-accent: #10151F;
       --ex-soft: rgb(132 173 255 / .10);
@@ -3445,13 +3445,13 @@
   .filter-summary .fs-break.fs-note { color: var(--quiet); font-weight: 600; }
 
   /* ---- 추가참고: '27년 국정과제 관련 예산 / 총사업비 관리대상 사업 리스트 (v1.4.19) ---- */
-  #agendaOverlay, #totalCostOverlay {
+  #agendaOverlay, #totalCostOverlay, #youthJobsOverlay {
     --ex-pos: #1D4ED8;
     --ex-neg: #B42318;
     --ex-neg-bg: #FEF3F2;
   }
   @media (prefers-color-scheme: dark) {
-    #agendaOverlay, #totalCostOverlay {
+    #agendaOverlay, #totalCostOverlay, #youthJobsOverlay {
       --ex-pos: #84ADFF;
       --ex-neg: #FDA29B;
       --ex-neg-bg: rgb(253 162 155 / .16);
@@ -4611,6 +4611,145 @@
   .memo-restore-desc { margin: 0; font-size: 12px; line-height: 1.5; color: var(--quiet); word-break: keep-all; }
   .memo-restore-actions { display: flex; gap: 6px; margin-top: 4px; }
   .memo-restore-actions button { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 6px; font-size: 13.5px; }
+  /* ---- 추가참고 13: '27년 청년 공공일자리 예산 반영 현황 (v1.4.40) ---- */
+  #youthJobsOverlay .sheet-yj { max-width: 980px; }
+  .yj-title { color: var(--ex-title); letter-spacing: -0.01em; }
+  .yj-sub { color: var(--ex-sub); }
+  .yj-body { padding: 2px 20px calc(24px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  .yj-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* KPI 3칸 */
+  .yj-kpis { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; }
+  .yj-kpi { background: var(--ex-note-bg); border: 1px solid var(--ex-line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .yj-kpi-l { font-size: 12px; font-weight: 700; color: var(--ex-sub); line-height: 1.4; word-break: keep-all; }
+  .yj-kpi-v { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px; min-width: 0; }
+  .yj-kpi-v em { font-style: normal; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: var(--ex-accent); line-height: 1.2; }
+  .yj-kpi-v span { font-size: 12px; font-weight: 700; color: var(--ex-sub); }
+  .yj-kpi-s { font-size: 11.5px; font-weight: 600; color: var(--ex-sub); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-kpi-s b { font-weight: 800; color: var(--ex-title); }
+  .yj-kpi-s b.dn { color: var(--ex-neg); }
+  .yj-kpi-s b.flat { color: var(--ex-sub); }
+  /* 필터 칩 */
+  .yj-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+  .yj-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+  .yj-chip { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px; border: 1px solid var(--ex-line); border-radius: 999px; background: var(--ex-solid); color: var(--ex-head-text); font-size: 12.5px; font-weight: 800; line-height: 1; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .yj-chip i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--ex-sub); }
+  .yj-chip[aria-pressed="true"] { background: var(--ex-accent); border-color: var(--ex-accent); color: var(--ex-on-accent); }
+  .yj-chip[aria-pressed="true"] i { color: var(--ex-on-accent); opacity: .85; }
+  .yj-ccount { font-size: 11.5px; font-weight: 600; color: var(--ex-sub); white-space: nowrap; }
+  .yj-ccount b { color: var(--ex-accent); font-weight: 800; }
+  /* 전체 표 */
+  .yj-tablewrap { overflow-x: auto; border: 1px solid var(--ex-line); border-radius: 12px; background: var(--ex-solid); min-width: 0; }
+  .yj-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .yj-table col.yj-c-owner { width: 150px; }
+  .yj-table col.yj-c-num { width: 78px; }
+  .yj-table col.yj-c-mon { width: 72px; }
+  .yj-table col.yj-c-fin { width: 122px; }
+  .yj-table thead th { background: var(--ex-head-solid); color: var(--ex-head-text); font-weight: 700; font-size: 12px; text-align: center; padding: 9px 6px; line-height: 1.3; border-bottom: 1px solid var(--ex-line); word-break: keep-all; }
+  .yj-table thead th small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
+  .yj-table thead th.yj-h-name { text-align: left; padding-left: 10px; }
+  .yj-table thead th.yj-h-fin { text-align: right; padding-right: 10px; }
+  .yj-table td { padding: 8px 6px; border-top: 1px solid var(--ex-line); color: var(--ex-title); font-size: 12px; line-height: 1.4; vertical-align: middle; }
+  .yj-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .yj-row:hover td { background: var(--ex-soft); }
+  .yj-row:focus-visible { outline: 2px solid var(--ex-accent); outline-offset: -2px; }
+  .yj-t-owner { text-align: left; }
+  .yj-owner { display: block; font-size: 11px; font-weight: 700; color: var(--ex-head-text); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-osub { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 600; color: var(--ex-sub); }
+  .yj-t-name { text-align: left; }
+  .yj-caret { display: inline-block; width: 9px; margin-right: 2px; font-size: 10px; color: var(--ex-sub); transition: transform .12s ease-out; }
+  .yj-row.open .yj-caret { transform: rotate(90deg); color: var(--ex-accent); }
+  .yj-name { font-size: 12.5px; font-weight: 700; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-row.open .yj-name { color: var(--ex-accent); }
+  .yj-t-num, .yj-t-mon, .yj-t-fin { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .yj-t-num b, .yj-t-mon b { font-size: 13px; font-weight: 800; }
+  .yj-t-fin b { font-size: 13.5px; font-weight: 800; color: var(--ex-accent); }
+  .yj-sub { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 600; color: var(--ex-sub); line-height: 1.3; white-space: normal; }
+  .yj-finb { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 4px; margin-top: 2px; }
+  .yj-badge { display: inline-block; font-size: 9.5px; font-weight: 800; line-height: 1.25; padding: 1px 5px; border-radius: 999px; white-space: nowrap; }
+  .yj-b-cut { background: var(--ex-neg-bg); color: var(--ex-neg); }
+  .yj-b-adj { background: var(--ex-g2-bg); color: var(--ex-g2); }
+  .yj-b-keep { background: var(--ex-pass-bg); color: var(--ex-pass); }
+  .yj-delta { font-size: 10px; font-weight: 800; color: var(--ex-neg); white-space: nowrap; }
+  /* 분야 밴드 · 합계 */
+  .yj-grow td { background: var(--ex-head-bg); padding: 6px 10px; border-top: 1px solid var(--ex-line); }
+  .yj-grow-in { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 8px; }
+  .yj-gname { font-size: 12.5px; font-weight: 800; color: var(--ex-head-text); }
+  .yj-gmeta { font-size: 10.5px; font-weight: 600; color: var(--ex-sub); }
+  .yj-total td { background: var(--ex-row-solid); font-weight: 800; border-top: 2px solid var(--ex-line); }
+  .yj-total .yj-t-tl { text-align: left; padding-left: 10px; color: var(--ex-head-text); }
+  .yj-total .yj-t-num b, .yj-total .yj-t-mon b { font-size: 12.5px; }
+  .yj-total .yj-t-fin b { font-size: 13px; }
+  /* 펼침 상세 (PC 2열 / 모바일 1열) */
+  .yj-det-row[hidden] { display: none !important; }
+  .yj-det-row > td { padding: 0; background: var(--ex-soft); border-top: 0; }
+  .yj-row.open + .yj-det-row > td { border-top: 0; }
+  .yj-det { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 10px 11px; border-bottom: 1px solid var(--ex-line); }
+  .yj-dcol { min-width: 0; background: var(--ex-solid); border: 1px solid var(--ex-line); border-radius: 11px; padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .yj-dtop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+  .yj-dtag { font-size: 11px; font-weight: 800; line-height: 1.3; padding: 2px 7px; border-radius: 999px; background: var(--ex-head-bg); color: var(--ex-head-text); white-space: nowrap; }
+  .yj-dfin .yj-dtag { background: var(--ex-accent); color: var(--ex-on-accent); }
+  .yj-damt { font-size: 15px; font-weight: 800; color: var(--ex-title); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .yj-damt em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--ex-sub); margin-left: 2px; }
+  .yj-dfin .yj-damt { color: var(--ex-accent); }
+  .yj-ddelta { font-size: 11px; font-weight: 800; color: var(--ex-neg); white-space: nowrap; }
+  .yj-ddelta.flat { color: var(--ex-sub); }
+  .yj-ditems { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .yj-item { min-width: 0; padding-top: 5px; border-top: 1px dashed var(--ex-line); }
+  .yj-item:first-child { padding-top: 0; border-top: 0; }
+  .yj-item-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; min-width: 0; }
+  .yj-item-l { font-size: 12px; font-weight: 700; color: var(--ex-head-text); }
+  .yj-item-v { font-size: 12.5px; font-weight: 800; color: var(--ex-title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .yj-item-x { font-size: 10.5px; font-weight: 600; color: var(--ex-sub); }
+  .yj-item-f { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ex-sub); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-item-sub { margin-top: 1px; font-size: 11px; color: var(--ex-sub); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-notes { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; background: var(--ex-note-bg); border-radius: 8px; }
+  .yj-note { font-size: 11.5px; font-weight: 600; color: var(--ex-title); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-note-arrow, .yj-note-dot { font-weight: 600; color: var(--ex-sub); }
+  .yj-foot { margin-top: 2px; font-size: 11.5px; line-height: 1.55; color: var(--ex-sub); }
+  .yj-foot p { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  .yj-foot p + p { margin-top: 2px; }
+  .yj-foot b { color: var(--ex-title); font-weight: 700; }
+  /* 추가참고 메뉴: 카드 수가 홀수인 묶음의 마지막 카드는 2열 전체 폭 */
+  .xr-grid > .xr-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  @media (max-width: 740px) {
+    #youthJobsOverlay .sheet-yj .sheet-head { padding: 16px 16px 6px; }
+    .yj-title { font-size: 17px; }
+    .yj-body { padding-left: 12px; padding-right: 12px; }
+    .yj-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .yj-kpi { padding: 8px 10px; }
+    .yj-kpi:first-child { grid-column: 1 / -1; }
+    .yj-kpi-v em { font-size: 19px; }
+    .yj-chip { height: 34px; }
+    .yj-table col.yj-c-owner { width: 56px; }
+    .yj-table col.yj-c-num { width: 50px; }
+    .yj-table col.yj-c-mon { width: 36px; }
+    .yj-table col.yj-c-fin { width: 76px; }
+    .yj-table thead th { font-size: 10px; padding: 7px 3px; }
+    .yj-table thead th small { font-size: 9px; }
+    .yj-table thead th.yj-h-name { padding-left: 6px; }
+    .yj-table thead th.yj-h-fin { padding-right: 6px; }
+    .yj-table td { padding: 7px 4px; font-size: 10.5px; }
+    .yj-owner { font-size: 9.5px; }
+    .yj-name { font-size: 11px; }
+    .yj-t-num b, .yj-t-mon b { font-size: 11.5px; }
+    .yj-t-fin b { font-size: 11.5px; }
+    .yj-sub { font-size: 9px; }
+    .yj-t-num .yj-sub, .yj-t-mon .yj-sub { white-space: nowrap; font-size: 8.5px; letter-spacing: -0.03em; }
+    .yj-badge { font-size: 9px; padding: 1px 4px; }
+    .yj-delta { font-size: 9px; }
+    .yj-grow td { padding: 5px 6px; }
+    .yj-gname { font-size: 11.5px; }
+    .yj-gmeta { font-size: 10px; }
+    .yj-total .yj-t-tl { padding-left: 6px; }
+    .yj-det { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px 8px 9px; }
+    .yj-dcol { padding: 8px 9px 9px; }
+    .yj-foot { font-size: 11px; }
+  }
+  @media (max-width: 370px) {
+    .yj-title { font-size: 16px; }
+    .yj-kpi-v em { font-size: 18px; }
+  }
+
 </style>
 
 </head>
@@ -5177,6 +5316,21 @@
   </div>
 </div>
 
+<div class="backdrop" id="youthJobsOverlay" role="dialog" aria-modal="true" aria-labelledby="youthJobsTitle">
+  <div class="sheet sheet-yj">
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title yj-title" id="youthJobsTitle">👷 '27년 청년 공공일자리 예산 반영 현황</h2>
+        <div class="sheet-sub yj-sub">22개 사업(노동부 자체 3 · 산하기관 19) · 단위: 백만원 · 행을 누르면 세부 내역 펼침</div>
+      </div>
+      <button type="button" class="icon-btn" id="closeYouthJobsBtn" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="sheet-body yj-body" id="youthJobsBody"></div>
+  </div>
+</div>
+
 <div class="backdrop" id="copyFallbackBackdrop" role="dialog" aria-modal="true" aria-labelledby="copyFallbackTitle">
   <div class="sheet">
     <div class="sheet-head">
@@ -5232,11 +5386,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </template>
-<script src="crypto-core.js?v=1.4.39"></script>
-<script src="static-api.js?v=1.4.39"></script>
-<script src="pdfjs/pdf.min.js?v=1.4.39"></script>
-<script src="pdf-viewer.js?v=1.4.39"></script>
-<script src="memo-store.js?v=1.4.39"></script>
-<script src="lock.js?v=1.4.39"></script>
+<script src="crypto-core.js?v=1.4.40"></script>
+<script src="static-api.js?v=1.4.40"></script>
+<script src="pdfjs/pdf.min.js?v=1.4.40"></script>
+<script src="pdf-viewer.js?v=1.4.40"></script>
+<script src="memo-store.js?v=1.4.40"></script>
+<script src="lock.js?v=1.4.40"></script>
 </body>
 </html>
