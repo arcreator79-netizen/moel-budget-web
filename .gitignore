@@ -1,0 +1,10 @@
+# 평문 데이터는 절대 커밋하지 않는다 (암호화된 *.enc 만 저장소에 둔다)
+*.pdf
+budget_lite.json
+budget_index.json
+budget_details.json
+budget_extras.json
+budget_funds.json
+pdf_map.json
+*.tmp
+.DS_Store
