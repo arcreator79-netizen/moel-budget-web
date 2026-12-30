@@ -7,9 +7,9 @@
  *    업데이트 직후 새 HTML + 구버전 JS 가 섞이던 캐시 엇박자를 없앰)
  * - pdfjs/ · icons/ 정적 자원: cache-first
  */
-const APP_VERSION = '1.4.51';
+const APP_VERSION = '1.4.52';
 const SHELL_CACHE = 'moel-budget-shell-' + APP_VERSION;
-const ENC_CACHE = 'moel-budget-enc-v1-1.4.51';   // data/*.enc 전부 — data/visual_extras.json.enc(로그인 후 요약 데이터) 포함
+const ENC_CACHE = 'moel-budget-enc-v1-1.4.52';   // data/*.enc 전부 — data/visual_extras.json.enc(로그인 후 요약 데이터) 포함
 const SHELL_ASSETS = [
   './',
   './index.html',

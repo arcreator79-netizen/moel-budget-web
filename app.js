@@ -1718,7 +1718,7 @@
         </div>
       </div>`;
 
-    // 내역사업(하위 1단계) 그룹 구성 (비목 표는 금액 테이블에만 둔다)
+    // 내역사업(하위 1단계) 그룹 구성 (비목 행은 카드에서 제외)
     const items = [];
     let cur = null;
     for (const r of children) {
@@ -1887,19 +1887,7 @@
       }
     }
 
-    // 금액 테이블 (접기)
-    const tableRows = mainRows.map(r => {
-      const lv = Math.min(r.lv || 0, 3);
-      const bimokCls = isBimok(r) ? ' bimok' : '';
-      return `<tr class="lv${lv}${bimokCls}">
-        <td class="g-label" style="padding-left:${6 + lv * 12}px"><span class="mk">${escapeHtml(r.m || '')}</span>${escapeHtml(r.t || '')}</td>
-        <td class="num">${escapeHtml(r.v26 || '')}</td>
-        <td class="num">${escapeHtml(r.v27 || '')}</td>
-      </tr>`;
-    }).join('');
-    html += `<details class="fold"><summary>금액 테이블로 보기 (${mainRows.length}행 · 백만원)</summary>
-      <div class="tbl-scroll"><table class="gt gov-table"><thead><tr><th>구분</th><th style="text-align:right">’26년</th><th style="text-align:right">’27년 정부안</th></tr></thead><tbody>${tableRows}</tbody></table></div>
-    </details>`;
+    // v1.4.52: 맨 아래 '금액 테이블로 보기' 접기 표 삭제 — 카드에 금액이 모두 표시됨
 
     els.sheetGov.innerHTML = html;
   }
