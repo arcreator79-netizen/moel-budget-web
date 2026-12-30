@@ -5816,16 +5816,14 @@
         if (w.style.getPropertyValue('--tc-h1') !== v) w.style.setProperty('--tc-h1', v);
       }
     });
-    // 예타 현황 표: 왼쪽 고정 3열(신청연도·신청구분·사업명) left 오프셋 = 실제 열 폭 (v1.4.50)
+    // 예타 현황 표: 왼쪽 고정 2열(신청연도·사업명) left 오프셋 = 실제 열 폭 (v1.4.51)
     document.querySelectorAll('#yetaOverlay .yt-tablewrap').forEach(w => {
       const ths = w.querySelectorAll('.yt-table thead th');
-      if (ths.length < 3) return;
+      if (ths.length < 2) return;
       const wy = ths[0].getBoundingClientRect().width;
-      const wg = ths[1].getBoundingClientRect().width;
-      if (wy <= 0 || wg <= 0) return;
-      const s1 = wy.toFixed(2) + 'px', s2 = wg.toFixed(2) + 'px';
+      if (wy <= 0) return;
+      const s1 = wy.toFixed(2) + 'px';
       if (w.style.getPropertyValue('--yt-w-year') !== s1) w.style.setProperty('--yt-w-year', s1);
-      if (w.style.getPropertyValue('--yt-w-gub') !== s2) w.style.setProperty('--yt-w-gub', s2);
     });
   }
   (function initExtraXScroll() {
